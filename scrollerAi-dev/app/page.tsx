@@ -38,13 +38,13 @@ export default function Home() {
           it&apos;s like a gen z marketing team, but way cheaper
         </p>
         <div className="mt-10 flex gap-4 justify-center">
-          <Link
-            href="#start"
+          <a
+            href={`${process.env.REACT_APP_URL}accounts/google/login/?process=login`}
             className="flex items-center gap-2 bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-full font-medium"
           >
             <Power size={20} />
             Start Now
-          </Link>
+          </a>
           <Link
             href="#demo"
             className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-800 px-6 py-3 rounded-full font-medium"
@@ -54,6 +54,7 @@ export default function Home() {
           </Link>
         </div>
       </section>
+
 
       {/* TikTok Videos Showcase */}
       <section className="container mx-auto px-4 py-16 flex justify-center">
