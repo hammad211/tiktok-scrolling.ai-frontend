@@ -58,23 +58,46 @@ export default function Home() {
       {/* TikTok Videos Showcase */}
       <section className="container mx-auto px-4 py-16 flex justify-center">
         <div className="flex flex-wrap md:flex-nowrap gap-2 justify-center">
-          {[1, 2, 3, 4, 5].map((item) => (
-            <div
-              key={item}
-              className="relative w-48 h-96 bg-gray-200 rounded-3xl overflow-hidden border border-gray-300 shadow-md"
-            >
-              <div className="absolute inset-0 bg-black/10"></div>
-              <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-                <div className="w-12 h-12 bg-white/30 rounded-full flex items-center justify-center">
-                  <Play className="text-white" size={24} />
-                </div>
-              </div>
-              <video className="w-full h-full object-cover" controls>
-                <source src="/videos/video1.mp4" type="video/mp4" />
-                Your browser does not support the video tag.
-              </video>
-            </div>
-          ))}
+          <div className="relative w-48 h-96 bg-gray-200 rounded-3xl overflow-hidden border border-gray-300 shadow-md">
+            <div className="absolute inset-0 bg-black/10"></div>
+            <video className="w-full h-full object-cover" controls>
+              <source src="/videos/video.mp4" type="video/mp4" />
+              Your browser does not support the video tag. 
+              <a href="/videos/video.mp4" download>Download the video</a>
+            </video>
+          </div>
+          <div className="relative w-48 h-96 bg-gray-200 rounded-3xl overflow-hidden border border-gray-300 shadow-md">
+            <div className="absolute inset-0 bg-black/10"></div>
+            <video className="w-full h-full object-cover" controls>
+              <source src="/videos/video2.mp4" type="video/mp4" />
+              Your browser does not support the video tag. 
+              <a href="/videos/video2.mp4" download>Download the video</a>
+            </video>
+          </div>
+          <div className="relative w-48 h-96 bg-gray-200 rounded-3xl overflow-hidden border border-gray-300 shadow-md">
+            <div className="absolute inset-0 bg-black/10"></div>
+            <video className="w-full h-full object-cover" controls>
+              <source src="/videos/video3.mp4" type="video/mp4" />
+              Your browser does not support the video tag. 
+              <a href="/videos/video3.mp4" download>Download the video</a>
+            </video>
+          </div>
+          <div className="relative w-48 h-96 bg-gray-200 rounded-3xl overflow-hidden border border-gray-300 shadow-md">
+            <div className="absolute inset-0 bg-black/10"></div>
+            <video className="w-full h-full object-cover" controls>
+              <source src="/videos/video.mp4" type="video/mp4" />
+              Your browser does not support the video tag. 
+              <a href="/videos/video.mp4" download>Download the video</a>
+            </video>
+          </div>
+          <div className="relative w-48 h-96 bg-gray-200 rounded-3xl overflow-hidden border border-gray-300 shadow-md">
+            <div className="absolute inset-0 bg-black/10"></div>
+            <video className="w-full h-full object-cover" controls>
+              <source src="/videos/video2.mp4" type="video/mp4" />
+              Your browser does not support the video tag. 
+              <a href="/videos/video2.mp4" download>Download the video</a>
+            </video>
+          </div>
         </div>
       </section>
 
