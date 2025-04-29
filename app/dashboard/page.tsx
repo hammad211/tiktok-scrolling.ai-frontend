@@ -1,0 +1,69 @@
+import FeatureCardGrid  from "../../components/dashboard/featureCardGrid"
+import SlideCard from "@/components/dashboard/slideCard";
+import { ImageIcon } from "lucide-react";
+import Sidebar  from "../../components/shared/sidebar"
+
+export default function Page() {
+  return (
+		<div className="flex flex-col items-center w-full">
+			<div className="bg-black rounded-md p-2 mt-4">
+				<img
+					src="/logo.svg"
+					alt="ScrollerAI Logo"
+					width={48}
+					height={48}
+					className="invert"
+					/>
+			</div>
+			<h1 className="mt-4 text-xl font-bold">Welcome to ScrollerAI</h1>
+			<div className="w-5/12 justify-center "> 
+				<FeatureCardGrid />
+				<div className="mt-6 mb-12 px-4">
+					<SlideCard
+						icon = {
+							<div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
+								<ImageIcon className="text-green-600" size={16} />
+							</div>
+						}
+						title="AI slideshow generator"
+						description="Create & publish AI image slideshows to TikTok"
+						/>
+				</div>
+				<div className="p-2 px-4">
+					<SlideCard
+						icon = {
+							<div className="w-10 h-10 rounded-md bg-violet-200 flex items-center justify-center text-violet-500 font-semibold">
+								S
+							</div>
+						}
+						title="Subscription required"
+						description="Estimated 2-3 minutes"
+						/>
+				</div>
+				<div className="p-2 px-4">
+					<SlideCard
+						icon = {
+							<div className="rounded-md flex items-center justify-center">
+								<img src="/tiktok-logo.png" alt="TikTok" width={40} height={40} className="object-contain" />
+							</div>
+						}
+						title="Connect TikTok account"
+						description="Estimated 30 seconds"
+						/>
+				</div>
+				<div className="p-2 px-4">
+					<SlideCard
+						title="Add your first product"
+						description="Estimated 30 seconds"
+						/>
+				</div>
+				<div className="p-2 px-4">
+					<SlideCard
+						title="Upload product demo video"
+						description="Estimated 30 seconds"
+						/>
+				</div>
+			</div>
+		</div>
+  );
+}
