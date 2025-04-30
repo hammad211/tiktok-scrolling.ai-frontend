@@ -4,9 +4,45 @@ import { useEffect, useState } from "react";
 import FeatureCardGrid from "../../components/dashboard/featureCardGrid";
 import SlideCard from "@/components/dashboard/slideCard";
 import { ImageIcon } from "lucide-react";
-import Sidebar from "../../components/shared/sidebar";
+
+interface Plan {
+  id: string;
+  product_name: string;
+  amount: number;
+  currency: string;
+  interval: string;
+  stripe_price_id: string;
+}
 
 export default function Page() {
+  const [currentPlan, setCurrentPlan] = useState<Plan | null>(null);
+
+  const getCurrentPlan = async () => {
+    try {
+      const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+      const user = JSON.parse(localStorage.getItem("user") || "{}");
+      const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: user?.user?.email,
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+      const data = await res.json();
+      console.log("Current plan data:", data.user_plan);
+      setCurrentPlan(data.user_plan);
+    } catch (err) {
+      console.error("Error fetching current plan", err);
+    }
+  };
+
+  useEffect(() => {
+    getCurrentPlan();
+  }, []);
+
   return (
     <div className="flex flex-col items-center w-full">
       <div className="bg-black rounded-md p-2 mt-4">
@@ -41,6 +77,7 @@ export default function Page() {
             }
             title="Subscription required"
             description="Estimated 2-3 minutes"
+            disabled={!!currentPlan}
           />
         </div>
         <div className="p-2 px-4">

@@ -39,9 +39,10 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
     async function getPlans() {
       try {
         const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
-        const res = await fetch(`${baseUrl}/get-all-plans`);
+        const res = await fetch(`${baseUrl}/get-all-plans/`);
         if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
         const data = await res.json();
+        console.log("Plans data:", data);
         setPlans(data.plans.slice(0, 3));
       } catch (err) {
         console.error("Error fetching plans", err);
@@ -197,10 +198,10 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
 
                   <button
                     className={`w-full ${isCurrentPlan(plan)
-                        ? "bg-gray-300 cursor-not-allowed"
-                        : index === 1
-                          ? "bg-black"
-                          : "bg-[#ff5533]"
+                      ? "bg-gray-300 cursor-not-allowed"
+                      : index === 1
+                        ? "bg-black"
+                        : "bg-[#ff5533]"
                       } text-white py-2 rounded-md font-medium mb-6 ${isCurrentPlan(plan) ? 'opacity-50' : ''}`}
                     onClick={() => isCurrentPlan(plan) ? undefined : handleUpgrade(plan.id)}
                     disabled={isCurrentPlan(plan)}
