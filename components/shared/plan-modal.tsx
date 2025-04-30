@@ -3,12 +3,19 @@
 import { X, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 
+interface User {
+  user: {
+    email: string;
+  };
+}
+
 interface Plan {
   id: string;
   product_name: string;
   amount: number;
   currency: string;
   interval: string;
+  stripe_price_id: string;
 }
 
 interface PlanModalProps {
@@ -16,14 +23,23 @@ interface PlanModalProps {
   onClose: () => void;
 }
 
+interface User {
+  user: {
+    email: string;
+  };
+}
+
 export function PlanModal({ isOpen, onClose }: PlanModalProps) {
   const [plansInfo, setPlans] = useState<Plan[]>([]);
+  const [currentPlan, setCurrentPlan] = useState<Plan | null>(null);
   const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
     async function getPlans() {
       try {
-        const res = await fetch("http://192.168.4.142:8000/get-all-plans");
+        const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+        const res = await fetch(`${baseUrl}/get-all-plans`);
         if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
         const data = await res.json();
         setPlans(data.plans.slice(0, 3));
@@ -36,6 +52,75 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
 
     getPlans();
   }, []);
+
+  useEffect(() => {
+    const storedUser = localStorage.getItem("user");
+    if (storedUser) {
+      try {
+        const parsedUser = JSON.parse(storedUser);
+        setUser(parsedUser);
+      } catch (error) {
+        console.error("Error parsing user from localStorage", error);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    async function getCurrentPlan() {
+      try {
+        const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+        const user = JSON.parse(localStorage.getItem("user") || "{}");
+        const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: user?.user?.email,
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        const data = await res.json();
+        setCurrentPlan(data.user_plan);
+      } catch (err) {
+        console.error("Error fetching current plan", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    getCurrentPlan();
+  }, []);
+
+  async function handleUpgrade(planId: string) {
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/create-checkout-session/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          price_id: planId,
+          email: user?.user?.email,
+        }),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        console.error('Response error:', errorData);
+        throw new Error(`HTTP error! status: ${res.status}`);
+      }
+
+      const data = await res.json();
+      window.location.href = data.sessionUrl;
+    } catch (error) {
+      console.error('Error during upgrade:', error);
+    }
+  }
+
+  const isCurrentPlan = (plan: Plan) => {
+    return currentPlan?.stripe_price_id === plan.id;
+  }
 
   if (!isOpen) return null;
 
@@ -89,9 +174,8 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
               {plansInfo.map((plan, index) => (
                 <div
                   key={plan.id}
-                  className={`bg-white p-6 rounded-lg border relative ${
-                    index === 1 ? "border-blue-200" : "border-gray-200"
-                  }`}
+                  className={`bg-white p-6 rounded-lg border relative ${index === 1 ? "border-blue-200" : "border-gray-200"
+                    }`}
                 >
                   {index === 1 && (
                     <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
@@ -112,15 +196,16 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
                   </div>
 
                   <button
-                    className={`w-full ${
-                      index === 2
-                        ? "bg-[#ff9f8d]"
+                    className={`w-full ${isCurrentPlan(plan)
+                        ? "bg-gray-300 cursor-not-allowed"
                         : index === 1
-                        ? "bg-black"
-                        : "bg-[#ff5533]"
-                    } text-white py-2 rounded-md font-medium mb-6`}
+                          ? "bg-black"
+                          : "bg-[#ff5533]"
+                      } text-white py-2 rounded-md font-medium mb-6 ${isCurrentPlan(plan) ? 'opacity-50' : ''}`}
+                    onClick={() => isCurrentPlan(plan) ? undefined : handleUpgrade(plan.id)}
+                    disabled={isCurrentPlan(plan)}
                   >
-                    {index === 2 ? "Current Plan" : "Upgrade"}
+                    {isCurrentPlan(plan) ? "Current Plan" : "Upgrade"}
                   </button>
 
                   <div className="space-y-3">

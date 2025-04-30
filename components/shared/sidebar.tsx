@@ -16,7 +16,6 @@ import {
   Share2,
   Pencil,
   Users,
-  Check,
 } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
@@ -27,10 +26,24 @@ const Sidebar: React.FC = () => {
   const [activeItem, setActiveItem] = useState("home");
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showPlanModal, setShowPlanModal] = useState(false);
+  interface User {
+    user: {
+      email: string;
+    };
+  }
+
+  const [user, setUser] = useState<User | null>(null);
 
   const handleItemClick = (id: string) => {
     setActiveItem(id);
   };
+
+  useEffect(() => {
+    const user = localStorage.getItem("user");
+    if (user) {
+      setUser(JSON.parse(user));
+    }
+  }, []);
 
   return (
     <>
@@ -39,9 +52,15 @@ const Sidebar: React.FC = () => {
           <ChevronLeft className="mr-2" size={18} />
           <div className="flex items-center">
             <div className="bg-black rounded-md w-6 h-6 flex items-center justify-center mr-2">
-              <span className="text-white text-xs">✓</span>
+              <img
+                src="/logo.svg"
+                alt="ScrollerAI Logo"
+                width={48}
+                height={48}
+                className="invert"
+              />
             </div>
-            <span className="font-medium text-sm">ReelFarm</span>
+            <span className="font-medium text-sm">ScrollerAI</span>
           </div>
         </div>
 
@@ -169,7 +188,7 @@ const Sidebar: React.FC = () => {
               <div className="text-xs">
                 <div className="font-medium">SearchTheTrend Team</div>
                 <div className="text-gray-500 truncate text-[10px]">
-                  testuser@gmail.com
+                  {user?.user?.email}
                 </div>
               </div>
             </button>
@@ -186,7 +205,7 @@ const Sidebar: React.FC = () => {
                         SearchTheTrend Team
                       </div>
                       <div className="text-gray-500 text-[10px]">
-                        testuser@gmail.com
+                        {user?.user?.email}
                       </div>
                     </div>
                   </div>
@@ -214,7 +233,7 @@ const Sidebar: React.FC = () => {
 
                     <button
                       onClick={() => {
-                        localStorage.removeItem("google_token");
+                        localStorage.removeItem("jwtToken");
                         window.location.href = "/";
                       }}
                       className="w-full flex items-center px-3 py-2 text-sm text-red-600 bg-red-50 hover:bg-red-100 rounded-md"
@@ -256,11 +275,10 @@ const NavItem: React.FC<NavItemProps> = ({
   return (
     <Link
       href={href}
-      className={`flex items-center px-3 py-2 text-sm rounded-md ${
-        isActive
+      className={`flex items-center px-3 py-2 text-sm rounded-md ${isActive
           ? "bg-white text-black font-medium border border-gray-300"
           : "text-gray-700 hover:bg-white/60"
-      }`}
+        }`}
       onClick={onClick}
     >
       <span className="mr-3 text-gray-500">{icon}</span>

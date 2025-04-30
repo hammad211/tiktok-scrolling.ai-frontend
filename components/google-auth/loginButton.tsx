@@ -1,75 +1,47 @@
 "use client";
 
-import { useGoogleLogin } from "@react-oauth/google";
-import { Power } from "lucide-react";
+import { Power, Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 
-const GoogleSignInButton = () => {
+interface GoogleSignInButtonProps {
+  className?: string;
+}
+
+const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ className = "" }) => {
   const router = useRouter();
+  const { handleGoogleLogin, isLoading, error } = useGoogleAuth();
 
   useEffect(() => {
-    const token = localStorage.getItem("google_token");
+    const token = localStorage.getItem("jwtToken");
     if (token) {
-      console.log(
-        "DEBUG: Token found in localStorage, redirecting to dashboard..."
-      );
       router.push("/dashboard");
     }
   }, [router]);
 
-  const login = useGoogleLogin({
-    flow: "implicit",
-    onSuccess: async (tokenResponse) => {
-      console.log("DEBUG: Raw Token Response:", tokenResponse);
-
-      if (!tokenResponse.access_token) {
-        console.error("DEBUG: No access_token found in tokenResponse!");
-        return;
-      }
-
-      try {
-        localStorage.setItem("google_token", tokenResponse.access_token);
-        console.log("DEBUG: Token saved to localStorage");
-
-        const res = await fetch(
-          "https://www.googleapis.com/oauth2/v3/userinfo",
-          {
-            headers: {
-              Authorization: `Bearer ${tokenResponse.access_token}`,
-            },
-          }
-        );
-
-        if (!res.ok) {
-          const errorBody = await res.text();
-          throw new Error(
-            `HTTP error! status: ${res.status}, body: ${errorBody}`
-          );
-        }
-
-        const user = await res.json();
-        console.log("DEBUG: Google user info fetched successfully:", user);
-
-        router.push("/dashboard");
-      } catch (error) {
-        console.error("DEBUG: Error during login flow:", error);
-      }
-    },
-    onError: (errorResponse) => {
-      console.error("DEBUG: Google login failed!", errorResponse);
-    },
-  });
+  if (error) {
+    return (
+      <div className="text-red-500 text-center p-4">
+        {error.message}
+      </div>
+    );
+  }
 
   return (
     <button
-      onClick={() => {
-        console.log("DEBUG: Button clicked, calling login()...");
-        login();
+      onClick={(e) => {
+        e.preventDefault();
+        handleGoogleLogin();
       }}
-      className="flex items-center gap-2 bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-full font-medium"
+      disabled={isLoading}
+      className={`flex items-center gap-2 ${className} bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-full font-medium disabled:opacity-50 disabled:cursor-not-allowed`}
     >
-      <Power size={20} />
+      {isLoading ? (
+        <Loader2 className="animate-spin" size={20} />
+      ) : (
+        <Power size={20} />
+      )}
       Start Now
     </button>
   );

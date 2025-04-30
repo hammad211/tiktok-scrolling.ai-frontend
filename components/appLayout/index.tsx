@@ -10,7 +10,7 @@ const AppLayout: FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
 
   useEffect(() => {
-    const token = localStorage.getItem("google_token");
+    const token = localStorage.getItem("jwtToken");
 
     if (!token && pathName !== "/") {
       router.replace("/");
