@@ -1,19 +1,36 @@
-"use client"
+"use client";
 
-import { Home, Video, Calendar, Zap, SlidersHorizontal, PlaySquare, User, Palette, LifeBuoy, Settings, ChevronLeft, CreditCard, Share2, Pencil, Users, Check } from 'lucide-react'
-import type React from "react"
-import { useState } from "react"
-import Link from "next/link"
-import { PlanModal } from "./plan-modal"
+import {
+  Home,
+  Video,
+  Calendar,
+  Zap,
+  SlidersHorizontal,
+  PlaySquare,
+  User,
+  Palette,
+  LifeBuoy,
+  Settings,
+  ChevronLeft,
+  CreditCard,
+  Share2,
+  Pencil,
+  Users,
+  Check,
+} from "lucide-react";
+import type React from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { PlanModal } from "./plan-modal";
 
 const Sidebar: React.FC = () => {
-  const [activeItem, setActiveItem] = useState("home")
-  const [showUserMenu, setShowUserMenu] = useState(false)
-  const [showPlanModal, setShowPlanModal] = useState(false)
+  const [activeItem, setActiveItem] = useState("home");
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showPlanModal, setShowPlanModal] = useState(false);
 
   const handleItemClick = (id: string) => {
-    setActiveItem(id)
-  }
+    setActiveItem(id);
+  };
 
   return (
     <>
@@ -132,7 +149,7 @@ const Sidebar: React.FC = () => {
               <div className="h-1 w-full bg-gray-200 rounded-full mb-3">
                 <div className="h-1 bg-blue-500 rounded-full w-1/3"></div>
               </div>
-              <button 
+              <button
                 className="w-full text-center py-1.5 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
                 onClick={() => setShowPlanModal(true)}
               >
@@ -151,22 +168,28 @@ const Sidebar: React.FC = () => {
               </div>
               <div className="text-xs">
                 <div className="font-medium">SearchTheTrend Team</div>
-                <div className="text-gray-500 truncate text-[10px]">testuser@gmail.com</div>
+                <div className="text-gray-500 truncate text-[10px]">
+                  testuser@gmail.com
+                </div>
               </div>
             </button>
 
             {showUserMenu && (
               <div className="absolute bottom-full left-0 w-full bg-white border border-gray-200 rounded-t-md shadow-lg overflow-hidden">
                 <div className="border-l-2 border-blue-400">
-								<div className="p-3 border-b border-gray-100 flex items-center">
-									<div className="w-6 h-6 rounded-full bg-gray-300 flex items-center justify-center text-xs text-gray-600 mr-2">
-										S
-									</div>
-									<div>
-										<div className="font-medium text-xs">SearchTheTrend Team</div>
-										<div className="text-gray-500 text-[10px]">testuser@gmail.com</div>
-									</div>
-								</div>
+                  <div className="p-3 border-b border-gray-100 flex items-center">
+                    <div className="w-6 h-6 rounded-full bg-gray-300 flex items-center justify-center text-xs text-gray-600 mr-2">
+                      S
+                    </div>
+                    <div>
+                      <div className="font-medium text-xs">
+                        SearchTheTrend Team
+                      </div>
+                      <div className="text-gray-500 text-[10px]">
+                        testuser@gmail.com
+                      </div>
+                    </div>
+                  </div>
 
                   <div className="py-2 px-4">
                     <button className="w-full flex items-center px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
@@ -185,14 +208,19 @@ const Sidebar: React.FC = () => {
                       <Pencil className="w-3 h-3 text-gray-400" />
                     </div>
                     <button className="w-full flex items-center mb-2 px-3 py-2 text-sm text-gray-700 bg-blue-50 hover:bg-blue-100 rounded-md">
-											<Users className="w-4 h-4 mr-3 text-gray-500" />
-											Switch Accounts
-										</button>
+                      <Users className="w-4 h-4 mr-3 text-gray-500" />
+                      Switch Accounts
+                    </button>
 
-										<button className="w-full flex items-center px-3 py-2 text-sm text-red-600 bg-red-50 hover:bg-red-100 rounded-md">
-											Sign Out
-										</button>
-
+                    <button
+                      onClick={() => {
+                        localStorage.removeItem("google_token");
+                        window.location.href = "/";
+                      }}
+                      className="w-full flex items-center px-3 py-2 text-sm text-red-600 bg-red-50 hover:bg-red-100 rounded-md"
+                    >
+                      Sign Out
+                    </button>
                   </div>
                 </div>
               </div>
@@ -201,33 +229,44 @@ const Sidebar: React.FC = () => {
         </div>
       </aside>
 
-      <PlanModal isOpen={showPlanModal} onClose={() => setShowPlanModal(false)} />
+      <PlanModal
+        isOpen={showPlanModal}
+        onClose={() => setShowPlanModal(false)}
+      />
     </>
-  )
-}
+  );
+};
 
 interface NavItemProps {
-  id: string
-  href: string
-  icon: React.ReactNode
-  label: string
-  isActive: boolean
-  onClick: () => void
+  id: string;
+  href: string;
+  icon: React.ReactNode;
+  label: string;
+  isActive: boolean;
+  onClick: () => void;
 }
 
-const NavItem: React.FC<NavItemProps> = ({ href, icon, label, isActive, onClick }) => {
+const NavItem: React.FC<NavItemProps> = ({
+  href,
+  icon,
+  label,
+  isActive,
+  onClick,
+}) => {
   return (
     <Link
       href={href}
       className={`flex items-center px-3 py-2 text-sm rounded-md ${
-        isActive ? "bg-white text-black font-medium border border-gray-300" : "text-gray-700 hover:bg-white/60"
+        isActive
+          ? "bg-white text-black font-medium border border-gray-300"
+          : "text-gray-700 hover:bg-white/60"
       }`}
       onClick={onClick}
     >
       <span className="mr-3 text-gray-500">{icon}</span>
       {label}
     </Link>
-  )
-}
+  );
+};
 
-export default Sidebar
+export default Sidebar;

@@ -3,43 +3,61 @@
 import { useGoogleLogin } from "@react-oauth/google";
 import { Power } from "lucide-react";
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 const GoogleSignInButton = () => {
-  const login = useGoogleLogin({		
+  const router = useRouter();
+
+  useEffect(() => {
+    const token = localStorage.getItem("google_token");
+    if (token) {
+      console.log(
+        "DEBUG: Token found in localStorage, redirecting to dashboard..."
+      );
+      router.push("/dashboard");
+    }
+  }, [router]);
+
+  const login = useGoogleLogin({
+    flow: "implicit",
     onSuccess: async (tokenResponse) => {
-      console.log("DEBUG: onSuccess triggered!");
       console.log("DEBUG: Raw Token Response:", tokenResponse);
 
       if (!tokenResponse.access_token) {
-          console.error("DEBUG: No access_token found in tokenResponse!");
-          return;
+        console.error("DEBUG: No access_token found in tokenResponse!");
+        return;
       }
 
       try {
-        console.log("DEBUG: Attempting to fetch user info...");
-        const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
-          headers: {
-            Authorization: `Bearer ${tokenResponse.access_token}`,
-          },
-        });
+        localStorage.setItem("google_token", tokenResponse.access_token);
+        console.log("DEBUG: Token saved to localStorage");
 
-        console.log("DEBUG: Fetch response status:", res.status);
+        const res = await fetch(
+          "https://www.googleapis.com/oauth2/v3/userinfo",
+          {
+            headers: {
+              Authorization: `Bearer ${tokenResponse.access_token}`,
+            },
+          }
+        );
+
         if (!res.ok) {
-            const errorBody = await res.text();
-            console.error(`DEBUG: Failed to fetch user info. Status: ${res.status}. Body: ${errorBody}`);
-            throw new Error(`HTTP error! status: ${res.status}`);
+          const errorBody = await res.text();
+          throw new Error(
+            `HTTP error! status: ${res.status}, body: ${errorBody}`
+          );
         }
 
         const user = await res.json();
         console.log("DEBUG: Google user info fetched successfully:", user);
 
+        router.push("/dashboard");
       } catch (error) {
-        console.error("DEBUG: Error fetching user info:", error);
+        console.error("DEBUG: Error during login flow:", error);
       }
     },
     onError: (errorResponse) => {
-      console.error("DEBUG: Google login failed! onError triggered.");
-      console.error("DEBUG: Error details:", errorResponse);
+      console.error("DEBUG: Google login failed!", errorResponse);
     },
   });
 
