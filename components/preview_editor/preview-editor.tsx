@@ -3,32 +3,11 @@ import { Button } from "@/components/ui/button"
 import { ImageIcon, Type, Trash } from "lucide-react"
 
 interface PreviewEditorProps {
+  imageUrl?: string | null
   onContentChange?: (content: string) => void
 }
 
-export function PreviewEditor({ onContentChange }: PreviewEditorProps) {
-  // Sample images from the screenshot
-  const sampleImages = [
-    {
-      id: 1,
-      src: "/placeholder.svg?height=240&width=176&text=Cafe",
-      alt: "Cafe with city view",
-      caption: "5 E-commerce Secrets Most People Miss",
-    },
-    {
-      id: 2,
-      src: "/placeholder.svg?height=240&width=176&text=Interior",
-      alt: "Modern interior space",
-      caption: "1. Stop chasing new trends when last year's trends are still making millions",
-    },
-    {
-      id: 3,
-      src: "/placeholder.svg?height=240&width=176&text=Beach",
-      alt: "Beach scene",
-      caption: "2. The new trend which...",
-    },
-  ]
-
+export function PreviewEditor({ imageUrl, onContentChange }: PreviewEditorProps) {
   return (
     <div className="h-full flex flex-col rounded-lg bg-gray-50 overflow-hidden">
       <div className="p-3">
@@ -36,9 +15,13 @@ export function PreviewEditor({ onContentChange }: PreviewEditorProps) {
       </div>
 
       <div className="flex-1 flex flex-col justify-between p-4">
-        {/* Preview content area with sample images */}
-        <div className="flex-1 flex items-end justify-center">
-          
+        {/* Preview content area */}
+        <div className="flex-1 flex items-center justify-center border rounded bg-white">
+          {imageUrl ? (
+            <img src={imageUrl} alt="Generated" className="max-w-full max-h-full object-contain" />
+          ) : (
+            <span className="text-sm text-gray-400">No image generated yet</span>
+          )}
         </div>
 
         {/* Controls */}

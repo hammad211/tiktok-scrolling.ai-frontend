@@ -105,7 +105,7 @@ const Sidebar: React.FC = () => {
             <div className="space-y-1">
               <NavItem
                 id="slideshows"
-                href="#slideshows"
+                href="/slideshow"
                 icon={<SlidersHorizontal size={18} />}
                 label="Slideshows"
                 isActive={activeItem === "slideshows"}
