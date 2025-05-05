@@ -93,6 +93,32 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
     getCurrentPlan();
   }, []);
 
+  async function handleCancelSubscription() {
+    try {
+      console.log("EMAIL: ", user?.user?.email )
+      const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/cancel-subscription/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email: user?.user?.email }),
+      });
+  
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        console.error('Cancel error:', errorData);
+        throw new Error(`HTTP error! status: ${res.status}`);
+      }
+  
+      const data = await res.json();
+      alert("Subscription canceled successfully.");
+      window.location.reload();
+    } catch (err) {
+      console.error("Error canceling subscription:", err);
+      alert("Failed to cancel subscription. Please try again.");
+    }
+  }
+  
   async function handleUpgrade(planId: string) {
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/create-checkout-session/`, {
@@ -172,50 +198,59 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {plansInfo.map((plan, index) => (
-                <div
-                  key={plan.id}
-                  className={`bg-white p-6 rounded-lg border relative ${index === 1 ? "border-blue-200" : "border-gray-200"
-                    }`}
-                >
-                  {index === 1 && (
-                    <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-                      <span className="bg-blue-500 text-white text-xs px-3 py-1 rounded-full">
-                        Most Popular
-                      </span>
+              {plansInfo.map((plan, index) => {
+                const isCurrent = isCurrentPlan(plan);
+                return (
+                  <div key={plan.id} className="flex flex-col">
+                    <div
+                      className={`bg-white p-6 rounded-lg border relative flex-1 ${index === 1 ? "border-blue-200" : "border-gray-200"}`}
+                    >
+                      {index === 1 && (
+                        <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
+                          <span className="bg-blue-500 text-white text-xs px-3 py-1 rounded-full">
+                            Most Popular
+                          </span>
+                        </div>
+                      )}
+
+                      <h3 className="text-lg font-medium mb-2">{plan.product_name}</h3>
+                      <div className="flex items-baseline mb-4">
+                        <span className="text-3xl font-bold">${plan.amount}</span>
+                        <span className="text-gray-500 ml-1">per {plan.interval}</span>
+                      </div>
+
+                      <button
+                        className={`w-full ${isCurrent
+                          ? "bg-gray-300 cursor-not-allowed opacity-50"
+                          : index === 1
+                            ? "bg-black"
+                            : "bg-[#ff5533]"
+                          } text-white py-2 rounded-md font-medium mb-6`}
+                        onClick={() => isCurrent ? undefined : handleUpgrade(plan.id)}
+                        disabled={isCurrent}
+                      >
+                        {isCurrent ? "Current Plan" : "Upgrade"}
+                      </button>
+
+                      <div className="space-y-3">
+                        {featuresList[index].map((text, i) => (
+                          <Feature key={i} text={text} />
+                        ))}
+                      </div>
                     </div>
-                  )}
 
-                  <h3 className="text-lg font-medium mb-2">
-                    {plan.product_name}
-                  </h3>
-                  <div className="flex items-baseline mb-4">
-                    <span className="text-3xl font-bold">${plan.amount}</span>
-                    <span className="text-gray-500 ml-1">
-                      per {plan.interval}
-                    </span>
+                    {isCurrent && (
+                      <button
+                        onClick={handleCancelSubscription}
+                        className="mt-4 w-full bg-red-600 text-white py-2 rounded-md font-medium hover:bg-red-700"
+                      >
+                        Cancel
+                      </button>
+                    )}
                   </div>
+                );
+              })}
 
-                  <button
-                    className={`w-full ${isCurrentPlan(plan)
-                      ? "bg-gray-300 cursor-not-allowed"
-                      : index === 1
-                        ? "bg-black"
-                        : "bg-[#ff5533]"
-                      } text-white py-2 rounded-md font-medium mb-6 ${isCurrentPlan(plan) ? 'opacity-50' : ''}`}
-                    onClick={() => isCurrentPlan(plan) ? undefined : handleUpgrade(plan.id)}
-                    disabled={isCurrentPlan(plan)}
-                  >
-                    {isCurrentPlan(plan) ? "Current Plan" : "Upgrade"}
-                  </button>
-
-                  <div className="space-y-3">
-                    {featuresList[index].map((text, i) => (
-                      <Feature key={i} text={text} />
-                    ))}
-                  </div>
-                </div>
-              ))}
             </div>
           )}
 
