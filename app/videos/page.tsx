@@ -3,9 +3,14 @@
 import { useEffect, useState } from "react"
 import { ChevronLeft, ChevronRight, Minus } from "lucide-react"
 
+interface Video {
+  id: string;
+  url: string;
+}
+
 export default function VideoGallery() {
   const [currentPage, setCurrentPage] = useState(1)
-  const [videos, setVideos] = useState<string[]>([])
+  const [videos, setVideos] = useState<Video[]>([])
   const videosPerPage = 12
   const totalPages = Math.ceil(videos.length / videosPerPage)
 
@@ -24,8 +29,6 @@ export default function VideoGallery() {
       })
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
       const response = await res.json()
-      console.log("Videos data:", response)
-      console.log("Email:", user?.user?.email)
       setVideos(response.videos || [])
     } catch (err) {
       console.error("Error fetching videos", err)
@@ -45,7 +48,7 @@ export default function VideoGallery() {
   }
 
   const handleRemoveVideo = (url: string) => {
-    setVideos((prev) => prev.filter((video) => video !== url))
+    setVideos((prev) => prev.filter((video) => video.url !== url))
   }
 
   const paginatedVideos = videos.slice((currentPage - 1) * videosPerPage, currentPage * videosPerPage)
@@ -78,16 +81,16 @@ export default function VideoGallery() {
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        {paginatedVideos.map((video) => (
-          <div key={video} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+        {paginatedVideos.map(({id, url}) => (
+          <div key={id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
             <video
-              src={video}
+              src={url}
               controls
               className="w-full h-full object-cover"
             />
 
             <button
-              onClick={() => handleRemoveVideo(video)}
+              onClick={() => handleRemoveVideo(url)}
               className="absolute top-2 left-2 w-6 h-6 rounded-full bg-white/80 flex items-center justify-center"
             >
               <Minus className="w-4 h-4 text-gray-700" />

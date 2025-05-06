@@ -67,7 +67,6 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
       try {
         const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
         const user = JSON.parse(localStorage.getItem("user") || "{}");
-        console.log("user------->", user.user.email)
         const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
           method: "POST",
           headers: {
@@ -77,8 +76,6 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
             email: user?.user?.email,
           }),
         });
-
-        console.log("Response:", res.status);
 
         if (res.status == 404) {
           return;
@@ -98,7 +95,6 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
 
   async function handleCancelSubscription() {
     try {
-      console.log("EMAIL: ", user?.user?.email )
       const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/cancel-subscription/`, {
         method: "POST",
         headers: {
