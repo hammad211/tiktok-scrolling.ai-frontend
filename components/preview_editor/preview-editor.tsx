@@ -25,7 +25,7 @@ export function PreviewEditor({ imageUrl, onContentChange }: PreviewEditorProps)
         </div>
 
         {/* Controls */}
-        <div className="flex justify-center gap-2 mt-4">
+        {/* <div className="flex justify-center gap-2 mt-4">
           <Button size="sm" variant="outline" className="rounded-full w-8 h-8 p-0">
             <ImageIcon size={16} />
           </Button>
@@ -41,32 +41,16 @@ export function PreviewEditor({ imageUrl, onContentChange }: PreviewEditorProps)
           <Button size="sm" variant="outline" className="rounded-full w-8 h-8 p-0">
             <Trash size={16} />
           </Button>
-        </div>
-
-        {/* Thumbnails */}
-        <div className="mt-4 flex gap-2 overflow-x-auto py-2 justify-center">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="w-10 h-10 rounded overflow-hidden">
-              <img
-                src={`/placeholder.svg?height=40&width=40&text=${i}`}
-                alt={`Thumbnail ${i}`}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          ))}
-          <Button size="sm" variant="outline" className="w-10 h-10 flex-shrink-0 rounded">
-            +
-          </Button>
-        </div>
+        </div> */}
 
         {/* Bottom controls */}
         <div className="mt-4 flex gap-2">
-          <Button variant="outline" className="gap-2 bg-white">
+          {/* <Button variant="outline" className="gap-2 bg-white">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M9 18V5l12 13V5" />
             </svg>
             Sound
-          </Button>
+          </Button> */}
           <Button className="flex-1 bg-red-500 hover:bg-red-600 text-white">Create</Button>
         </div>
       </div>

@@ -74,12 +74,12 @@ export default function SlideshowPage() {
             </div>
 
             <div className="flex gap-2 mt-6">
-              <Button variant="outline" className="gap-2">
+              {/* <Button variant="outline" className="gap-2">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
                 </svg>
                 Edit
-              </Button>
+              </Button> */}
 
               <Button
                 className="flex-1 bg-red-500 hover:bg-red-600 text-white gap-2"

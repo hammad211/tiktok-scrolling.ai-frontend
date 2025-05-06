@@ -7,8 +7,8 @@ import {
   Zap,
   SlidersHorizontal,
   PlaySquare,
-  User,
   Palette,
+  Image,
   LifeBuoy,
   Settings,
   ChevronLeft,
@@ -16,6 +16,7 @@ import {
   Share2,
   Pencil,
   Users,
+  User,
 } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
@@ -76,20 +77,28 @@ const Sidebar: React.FC = () => {
             />
             <NavItem
               id="videos"
-              href="#videos"
+              href="/videos"
               icon={<Video size={18} />}
               label="Videos"
               isActive={activeItem === "videos"}
               onClick={() => handleItemClick("videos")}
             />
             <NavItem
+              id="images"
+              href="/images"
+              icon={<Image size={18} />}
+              label="images"
+              isActive={activeItem === "images"}
+              onClick={() => handleItemClick("images")}
+            />
+            {/* <NavItem
               id="schedule"
               href="#schedule"
               icon={<Calendar size={18} />}
               label="Schedule"
               isActive={activeItem === "schedule"}
               onClick={() => handleItemClick("schedule")}
-            />
+            /> */}
             <NavItem
               id="campaigns"
               href="#campaigns"
@@ -103,13 +112,21 @@ const Sidebar: React.FC = () => {
           <div className="mt-6">
             <p className="text-xs text-gray-500 px-3 mb-2">Playground</p>
             <div className="space-y-1">
-              <NavItem
+              {/* <NavItem
                 id="slideshows"
                 href="/slideshow"
                 icon={<SlidersHorizontal size={18} />}
                 label="Slideshows"
                 isActive={activeItem === "slideshows"}
                 onClick={() => handleItemClick("slideshows")}
+              /> */}
+              <NavItem
+                id="avatars"
+                href="/avatars"
+                icon={<User size={18} />}
+                label="Avatars"
+                isActive={activeItem === "avatars"}
+                onClick={() => handleItemClick("avatars")}
               />
               <NavItem
                 id="hook-demo"
@@ -119,22 +136,22 @@ const Sidebar: React.FC = () => {
                 isActive={activeItem === "hook-demo"}
                 onClick={() => handleItemClick("hook-demo")}
               />
-              <NavItem
+              {/* <NavItem
                 id="avatars"
                 href="#avatars"
                 icon={<User size={18} />}
                 label="Avatars"
                 isActive={activeItem === "avatars"}
                 onClick={() => handleItemClick("avatars")}
-              />
-              <NavItem
+              /> */}
+              {/* <NavItem
                 id="greenscreen-memes"
                 href="#greenscreen-memes"
                 icon={<Palette size={18} />}
                 label="Greenscreen Memes"
                 isActive={activeItem === "greenscreen-memes"}
                 onClick={() => handleItemClick("greenscreen-memes")}
-              />
+              /> */}
             </div>
           </div>
         </nav>

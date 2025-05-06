@@ -23,12 +23,6 @@ interface PlanModalProps {
   onClose: () => void;
 }
 
-interface User {
-  user: {
-    email: string;
-  };
-}
-
 export function PlanModal({ isOpen, onClose }: PlanModalProps) {
   const [plansInfo, setPlans] = useState<Plan[]>([]);
   const [currentPlan, setCurrentPlan] = useState<Plan | null>(null);
@@ -40,9 +34,11 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
       try {
         const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
         const res = await fetch(`${baseUrl}/get-all-plans/`);
-        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        if (res.status == 404) {
+          console.error("Error fetching plans", res);
+          return;
+        }
         const data = await res.json();
-        console.log("Plans data:", data);
         setPlans(data.plans.slice(0, 3));
       } catch (err) {
         console.error("Error fetching plans", err);
@@ -71,6 +67,7 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
       try {
         const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
         const user = JSON.parse(localStorage.getItem("user") || "{}");
+        console.log("user------->", user.user.email)
         const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
           method: "POST",
           headers: {
@@ -80,7 +77,13 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
             email: user?.user?.email,
           }),
         });
-        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+
+        console.log("Response:", res.status);
+
+        if (res.status == 404) {
+          return;
+        }
+
         const data = await res.json();
         setCurrentPlan(data.user_plan);
       } catch (err) {
@@ -104,7 +107,7 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
         body: JSON.stringify({ email: user?.user?.email }),
       });
   
-      if (!res.ok) {
+      if (res.status == 404) {
         const errorData = await res.json().catch(() => ({}));
         console.error('Cancel error:', errorData);
         throw new Error(`HTTP error! status: ${res.status}`);
