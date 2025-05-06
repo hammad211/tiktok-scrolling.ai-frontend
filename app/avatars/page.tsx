@@ -102,7 +102,9 @@ export default function DashboardPage() {
       aspect_ratio: "1:1",
     }
 
-    setIsLoading(true)
+    const loadingId = `loading-${Date.now()}`
+    setImages(prev => [{ id: loadingId, url: "loading" }, ...prev.slice(0, -1)])
+
     try {
       const res = await fetch("http://192.168.4.142:8000/api/generate-image/", {
         method: "POST",
@@ -113,14 +115,10 @@ export default function DashboardPage() {
       })
 
       const data = await res.json()
-      console.log("Response:", data)
-      if (data.image_url) {
-        setImageUrl(data.image_url)
-      }
+      await getImages()
     } catch (error) {
       console.error("Error generating image:", error)
-    } finally {
-      setIsLoading(false)
+      setImages(prev => prev.filter(img => img.id !== loadingId))
     }
   }
 
@@ -186,14 +184,18 @@ export default function DashboardPage() {
 
           <div className="grid grid-cols-7 gap-2">
             {images.map(({ id, url }) => (
-              <div key={id} className="aspect-square overflow-hidden rounded-md">
-                <Image
-                  src={url}
-                  alt={`Recent photo ${id}`}
-                  width={80}
-                  height={80}
-                  className="h-full w-full object-cover"
-                />
+              <div key={id} className="aspect-square overflow-hidden rounded-md bg-gray-100 flex items-center justify-center">
+                {url === "loading" ? (
+                  <span className="text-sm text-gray-500 animate-pulse">Generating...</span>
+                ) : (
+                  <Image
+                    src={url}
+                    alt={`Recent photo ${id}`}
+                    width={80}
+                    height={80}
+                    className="h-full w-full object-cover"
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -208,7 +210,7 @@ export default function DashboardPage() {
         </Button>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        {videos.map(({id, url}) => (
+        {videos.map(({ id, url }) => (
           <div key={id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
             <video
               src={url}
