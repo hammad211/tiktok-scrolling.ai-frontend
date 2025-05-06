@@ -18,6 +18,10 @@ interface Image {
   url: string;
 }
 
+interface Video {
+  id: string;
+  url: string;
+}
 export default function DashboardPage() {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -26,6 +30,33 @@ export default function DashboardPage() {
   const [index, setIndex] = useState(0)
   const [charIndex, setCharIndex] = useState(0)
   const [images, setImages] = useState<Image[]>([])
+  const [videos, setVideos] = useState<Video[]>([])
+
+  const getVideos = async () => {
+    try {
+      const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
+      const user = JSON.parse(localStorage.getItem("user") || "{}")
+      const res = await fetch(`${baseUrl}/get-all-videos/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: user?.user?.email,
+        }),
+      })
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+      const response = await res.json()
+      console.log("videos", response.videos)
+      setVideos(response.videos || [])
+    } catch (err) {
+      console.error("Error fetching videos", err)
+    }
+  }
+
+  useEffect(() => {
+    getVideos()
+  }, [])
 
   const getImages = async () => {
     try {
@@ -154,7 +185,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="grid grid-cols-7 gap-2">
-            {images.map(({id, url}) => (
+            {images.map(({ id, url }) => (
               <div key={id} className="aspect-square overflow-hidden rounded-md">
                 <Image
                   src={url}
@@ -166,7 +197,6 @@ export default function DashboardPage() {
               </div>
             ))}
           </div>
-
         </div>
       </div>
 
@@ -176,6 +206,17 @@ export default function DashboardPage() {
           <Star className="h-4 w-4" />
           Show favorites
         </Button>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        {videos.map(({id, url}) => (
+          <div key={id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+            <video
+              src={url}
+              controls
+              className="w-full h-full object-cover"
+            />
+          </div>
+        ))}
       </div>
     </div>
   )
