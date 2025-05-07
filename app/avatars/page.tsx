@@ -38,7 +38,7 @@ export default function DashboardPage() {
       const res = await fetch(`${baseUrl}/${endpoint}/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: user?.user?.email }),
+        body: JSON.stringify({ email: user?.user?.email, latest: true }),
       });
 
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
