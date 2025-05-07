@@ -1,7 +1,7 @@
 "use client";
 
-import { X, Check } from "lucide-react";
 import { useEffect, useState } from "react";
+import { X, Check } from "lucide-react";
 
 interface User {
   user: {
@@ -24,129 +24,101 @@ interface PlanModalProps {
 }
 
 export function PlanModal({ isOpen, onClose }: PlanModalProps) {
-  const [plansInfo, setPlans] = useState<Plan[]>([]);
+  const [plans, setPlans] = useState<Plan[]>([]);
   const [currentPlan, setCurrentPlan] = useState<Plan | null>(null);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
 
-  useEffect(() => {
-    async function getPlans() {
-      try {
-        const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
-        const res = await fetch(`${baseUrl}/get-all-plans/`);
-        if (res.status == 404) {
-          console.error("Error fetching plans", res);
-          return;
-        }
-        const data = await res.json();
-        setPlans(data.plans.slice(0, 3));
-      } catch (err) {
-        console.error("Error fetching plans", err);
-      } finally {
-        setLoading(false);
-      }
-    }
+  const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
 
-    getPlans();
+  useEffect(() => {
+    const storedUser = getStoredUser();
+    if (storedUser) setUser(storedUser);
   }, []);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    if (storedUser) {
-      try {
-        const parsedUser = JSON.parse(storedUser);
-        setUser(parsedUser);
-      } catch (error) {
-        console.error("Error parsing user from localStorage", error);
-      }
-    }
-  }, []);
+    if (!isOpen) return;
+    fetchPlans();
+    fetchCurrentPlan();
+  }, [isOpen]);
 
-  useEffect(() => {
-    async function getCurrentPlan() {
-      try {
-        const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
-        const user = JSON.parse(localStorage.getItem("user") || "{}");
-        const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: user?.user?.email,
-          }),
-        });
-
-        if (res.status == 404) {
-          return;
-        }
-
-        const data = await res.json();
-        setCurrentPlan(data.user_plan);
-      } catch (err) {
-        console.error("Error fetching current plan", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    getCurrentPlan();
-  }, []);
-
-  async function handleCancelSubscription() {
+  const getStoredUser = (): User | null => {
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/cancel-subscription/`, {
+      const raw = localStorage.getItem("user");
+      return raw ? JSON.parse(raw) : null;
+    } catch (error) {
+      console.error("Error parsing user from localStorage", error);
+      return null;
+    }
+  };
+
+  const fetchPlans = async () => {
+    try {
+      const res = await fetch(`${baseUrl}/get-all-plans/`);
+      if (!res.ok) throw new Error("Failed to fetch plans");
+      const data = await res.json();
+      setPlans(data.plans.slice(0, 3));
+    } catch (error) {
+      console.error("Error fetching plans:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchCurrentPlan = async () => {
+    try {
+      const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: user?.user?.email }),
       });
-  
-      if (res.status == 404) {
-        const errorData = await res.json().catch(() => ({}));
-        console.error('Cancel error:', errorData);
-        throw new Error(`HTTP error! status: ${res.status}`);
-      }
-  
+      if (!res.ok) return;
       const data = await res.json();
-      alert("Subscription canceled successfully.");
-      window.location.reload();
-    } catch (err) {
-      console.error("Error canceling subscription:", err);
-      alert("Failed to cancel subscription. Please try again.");
+      setCurrentPlan(data.user_plan);
+    } catch (error) {
+      console.error("Error fetching current plan:", error);
     }
-  }
-  
-  async function handleUpgrade(planId: string) {
+  };
+
+  const handleUpgrade = async (priceId: string) => {
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/create-checkout-session/`, {
+      const res = await fetch(`${baseUrl}/create-checkout-session/`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          price_id: planId,
+          price_id: priceId,
           email: user?.user?.email,
         }),
       });
-
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        console.error('Response error:', errorData);
-        throw new Error(`HTTP error! status: ${res.status}`);
-      }
-
+      if (!res.ok) throw new Error("Checkout session creation failed");
       const data = await res.json();
       window.location.href = data.sessionUrl;
     } catch (error) {
-      console.error('Error during upgrade:', error);
+      console.error("Error during upgrade:", error);
+      alert("Upgrade failed. Please try again.");
     }
-  }
+  };
 
-  const isCurrentPlan = (plan: Plan) => {
-    return currentPlan?.stripe_price_id === plan.id;
-  }
+  const handleCancelSubscription = async () => {
+    try {
+      const res = await fetch(`${baseUrl}/cancel-subscription/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: user?.user?.email }),
+      });
+
+      if (!res.ok) throw new Error("Cancellation failed");
+      await res.json();
+      alert("Subscription canceled successfully.");
+      window.location.reload();
+    } catch (error) {
+      console.error("Error canceling subscription:", error);
+      alert("Failed to cancel subscription. Please try again.");
+    }
+  };
+
+  const isCurrentPlan = (plan: Plan) =>
+    currentPlan?.stripe_price_id === plan.id;
 
   if (!isOpen) return null;
 
@@ -197,12 +169,14 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {plansInfo.map((plan, index) => {
-                const isCurrent = isCurrentPlan(plan);
+              {plans.map((plan, index) => {
+                const current = isCurrentPlan(plan);
+
                 return (
                   <div key={plan.id} className="flex flex-col">
                     <div
-                      className={`bg-white p-6 rounded-lg border relative flex-1 ${index === 1 ? "border-blue-200" : "border-gray-200"}`}
+                      className={`bg-white p-6 rounded-lg border relative flex-1 ${index === 1 ? "border-blue-200" : "border-gray-200"
+                        }`}
                     >
                       {index === 1 && (
                         <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
@@ -215,20 +189,20 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
                       <h3 className="text-lg font-medium mb-2">{plan.product_name}</h3>
                       <div className="flex items-baseline mb-4">
                         <span className="text-3xl font-bold">${plan.amount}</span>
-                        <span className="text-gray-500 ml-1">per {plan.interval}</span>
+                        <span className="text-gray-500 ml-1">/ {plan.interval}</span>
                       </div>
 
                       <button
-                        className={`w-full ${isCurrent
-                          ? "bg-gray-300 cursor-not-allowed opacity-50"
-                          : index === 1
-                            ? "bg-black"
-                            : "bg-[#ff5533]"
-                          } text-white py-2 rounded-md font-medium mb-6`}
-                        onClick={() => isCurrent ? undefined : handleUpgrade(plan.id)}
-                        disabled={isCurrent}
+                        className={`w-full text-white py-2 rounded-md font-medium mb-6 ${current
+                            ? "bg-gray-300 cursor-not-allowed opacity-50"
+                            : index === 1
+                              ? "bg-black"
+                              : "bg-[#ff5533]"
+                          }`}
+                        disabled={current}
+                        onClick={() => !current && handleUpgrade(plan.id)}
                       >
-                        {isCurrent ? "Current Plan" : "Upgrade"}
+                        {current ? "Current Plan" : "Upgrade"}
                       </button>
 
                       <div className="space-y-3">
@@ -236,20 +210,18 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
                           <Feature key={i} text={text} />
                         ))}
                       </div>
+                      {current && (
+                        <button
+                          onClick={handleCancelSubscription}
+                          className="mt-4 w-full bg-red-600 text-white py-2 rounded-md font-medium hover:bg-red-700"
+                        >
+                          Cancel
+                        </button>
+                      )}
                     </div>
-
-                    {isCurrent && (
-                      <button
-                        onClick={handleCancelSubscription}
-                        className="mt-4 w-full bg-red-600 text-white py-2 rounded-md font-medium hover:bg-red-700"
-                      >
-                        Cancel
-                      </button>
-                    )}
                   </div>
                 );
               })}
-
             </div>
           )}
 

@@ -7,6 +7,7 @@ export default function SlideshowPage() {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
 
   const handleGenerate = async () => {
     const email = JSON.parse(localStorage.getItem("user") || "{}").user?.email
@@ -26,7 +27,7 @@ export default function SlideshowPage() {
 
     setIsLoading(true)
     try {
-      const res = await fetch("http://192.168.4.142:8000/api/generate-image/", {
+      const res = await fetch(`${baseUrl}/generate-image/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
