@@ -249,7 +249,31 @@ export default function ImageToVideoPage() {
       setCurrentPage((prev) => prev + 1)
     }
   }
-
+  const handleImageSelect = (image: Image) => {
+    setSelectedImage(image)
+    fetchVideosByImage(image.id)
+  }
+  const handleDelete = async () => {
+    if (!selectedImage) return
+    const response = await fetch(`${baseUrl}/gallery/delete/${selectedImage.id}/`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        }
+      })
+      fetchImages()
+      {selectedImage ? (
+        <img
+        src={selectedImage.url || "/placeholder.svg"}
+        alt="Preview"
+        className="w-full h-full object-cover"
+        />
+    ) : (
+        <div className="w-full h-full flex items-center justify-center text-gray-400">
+        No image selected
+        </div>
+    )}
+  }
   const handleGenerate = async () => {
     if (!selectedImage) return
 
@@ -303,7 +327,7 @@ export default function ImageToVideoPage() {
 
   return (
     <div className="min-h-screen w-full bg-gray-50 flex items-center justify-center p-4">
-      <div className="flex flex-col md:flex-row h-full w-full max-w-6xl mx-auto bg-white">
+      <div className="flex flex-col md:flex-row h-full w-full max-w-screen-2xl mx-auto bg-grey">
         {/* Left panel */}
         <div className="w-full md:w-1/2 p-6 flex flex-col">
           <div className="flex items-center mb-6">
@@ -515,28 +539,31 @@ export default function ImageToVideoPage() {
         {/* Right panel - Preview and thumbnails */}
         <div className="w-full md:w-1/2 flex">
           {/* Main preview image */}
-          <div className="relative flex-grow">
+          <div className="w-[700px] h-[1000px] relative overflow-hidden bg-gray-100 flex items-center justify-center rounded-xl">
             {selectedImage ? (
-              <img src={selectedImage.url || "/placeholder.svg"} alt="Preview" className="w-4/4 h-full object-cover" />
+                <img
+                src={selectedImage.url || "/placeholder.svg"}
+                alt="Preview"
+                className="w-full h-full object-cover"
+                />
             ) : (
-              <div className="w-full h-full bg-gray-100 flex items-center justify-center text-gray-400">
+                <div className="w-full h-full flex items-center justify-center text-gray-400">
                 No image selected
-              </div>
+                </div>
             )}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="absolute top-2 right-2 bg-gray-800/50 text-white hover:bg-gray-800/70 rounded-full"
-            >
-              <Trash2 className="h-5 w-5" />
-            </Button>
 
-            {/* Image prompt overlay - now shows the selected image's prompt */}
-            <div className="absolute bottom-0 left-0 right-0 bg-black/50 text-white p-4">
-              <div className="text-xs text-gray-300 mb-1">Image Prompt</div>
-              <p className="text-sm">{selectedImage?.prompt || "No prompt available"}</p>
+            {/* Overlay prompt */}
+            <div className="absolute bottom-0 left-0 right-0 bg-black/50 text-white p-2">
+                <div className="text-xs text-gray-300">Image Prompt</div>
+                <p className="text-sm">{selectedImage?.prompt || "No prompt available"}</p>
             </div>
-          </div>
+            <button
+            className="absolute top-2 right-2 bg-gray-700 hover:bg-gray-600 rounded-full w-10 h-10 flex items-center justify-center"
+            onClick={handleDelete}
+            >
+            <Trash2 className="text-white w-5 h-5" />
+            </button>
+            </div>
 
           {/* Thumbnails sidebar - styled exactly like the reference */}
           <div className="w-80 flex flex-col items-center py-2 px-1 overflow-y-auto max-h-screen bg-gray-50">
@@ -578,7 +605,7 @@ export default function ImageToVideoPage() {
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute top-1 right-1 w-4 h-4 bg-gray-800 rounded-full flex items-center justify-center">
-                      <span className="text-white text-[8px]">{currentPage * imagesPerPage + idx + 1}</span>
+                      <span className="text-white text-[8px]">0</span>
                     </div>
                     {/* Show a small indicator if this image has a video being generated */}
                     {image.id === generatingImageId && (
