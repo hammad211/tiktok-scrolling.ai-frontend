@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, HelpCircle, Star } from "lucide-react";
 import Image from "next/image";
 import { Textarea } from "@/components/ui/textarea";
+import { useRouter } from "next/navigation"
 
 const examplePlaceholders = [
   "e.g. Indian girl, sunset in background",
@@ -24,6 +25,7 @@ interface Video {
 }
 
 export default function DashboardPage() {
+  const router = useRouter()
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [placeholder, setPlaceholder] = useState("");
   const [index, setIndex] = useState(0);
@@ -32,9 +34,16 @@ export default function DashboardPage() {
   const [videos, setVideos] = useState<Video[]>([]);
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const handleImageSelect = (imageId: string) => {
+    if (imageId && imageId !== "loading") {
+      localStorage.setItem("selectedImageId", imageId)
+      router.push("/ugc-creator")
+    }
+  }
 
   const getData = async (endpoint: string, method: "images" | "videos") => {
     try {
+      localStorage.removeItem("selectedImageId")
       const user = JSON.parse(localStorage.getItem("user") || "{}");
       const res = await fetch(`${baseUrl}/${endpoint}/`, {
         method: "POST",
@@ -213,28 +222,40 @@ export default function DashboardPage() {
         <div className="mb-8">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-base font-medium text-gray-800">Recent photos</h2>
-            <Button variant="link" className="text-sm text-gray-500 hover:text-gray-700">
+            <Button
+              variant="link"
+              className="text-sm text-gray-500 hover:text-gray-700"
+              onClick={() => router.push("/ugc-creator")}
+            >
               View photos
             </Button>
           </div>
 
           <div className="grid grid-cols-7 gap-2">
             {images.map(({ id, url }) => (
-              <div key={id} className="aspect-square overflow-hidden rounded-md bg-gray-100 flex items-center justify-center">
+              <div
+                key={id}
+                className="aspect-square overflow-hidden rounded-md bg-gray-100 flex items-center justify-center group relative cursor-pointer"
+                onClick={() => url !== "loading" && handleImageSelect(id)}
+              >
                 {url === "loading" ? (
                   <span className="text-sm text-gray-500 animate-pulse">Generating...</span>
                 ) : (
-                  <Image
-                    src={url}
-                    alt={`Recent photo ${id}`}
-                    width={80}
-                    height={80}
-                    className="h-full w-full object-cover"
-                  />
+                  <>
+                    <Image
+                      src={url}
+                      alt={`Recent photo ${id}`}
+                      width={80}
+                      height={80}
+                      className="h-full w-full object-cover transform transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-10 transition duration-300"></div>
+                  </>
                 )}
               </div>
             ))}
           </div>
+
         </div>
       </div>
 

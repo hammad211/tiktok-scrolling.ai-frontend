@@ -5,12 +5,14 @@ import { ArrowLeft, Trash2, ChevronUp, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
+import { useRouter } from 'next/navigation';
 
 // Updated Image interface to include prompt
 interface Image {
   id: string
   url: string
   prompt: string
+  videos_count?: number
 }
 
 // Video interface
@@ -29,6 +31,7 @@ export default function ImageToVideoPage() {
   const [generatingImageId, setGeneratingImageId] = useState<string | null>(null)
   const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([])
+  const [selectedImageIdFromStorage, setSelectedImageIdFromStorage] = useState<string | null>(null)
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(0)
@@ -50,7 +53,45 @@ export default function ImageToVideoPage() {
   }
 
   const user = getUserFromStorage()
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const storedImageId = localStorage.getItem("selectedImageId")
+      if (storedImageId) {
+        console.log("Found selectedImageId in localStorage:", storedImageId)
+        setSelectedImageIdFromStorage(storedImageId)
+      }
+    }
+  }, [])
 
+  // When allImages are loaded, find and select the image from localStorage
+  useEffect(() => {
+    if (selectedImageIdFromStorage && allImages.length > 0) {
+      console.log("Looking for image with ID:", selectedImageIdFromStorage)
+
+      const imageToSelect = allImages.find((img) => String(img.id) === selectedImageIdFromStorage);
+      if (imageToSelect) {
+        console.log("Found image to select:", imageToSelect)
+        // Set the selected image
+        setSelectedImage(imageToSelect)
+
+        // Fetch videos for this image
+        fetchVideosByImage(imageToSelect.id)
+
+        // Find which page this image is on and set the current page
+        const imageIndex = allImages.findIndex((img) => img.id === selectedImageIdFromStorage)
+        if (imageIndex !== -1) {
+          const pageNumber = Math.floor(imageIndex / imagesPerPage)
+          setCurrentPage(pageNumber)
+        }
+
+        // Clear the localStorage and state after using it
+        localStorage.removeItem("selectedImageId")
+        setSelectedImageIdFromStorage(null)
+      } else {
+        console.log("Image with ID not found in allImages:", selectedImageIdFromStorage)
+      }
+    }
+  }, [allImages, selectedImageIdFromStorage])
   // Update displayed images when all images or current page changes
   useEffect(() => {
     updateDisplayedImages()
@@ -87,8 +128,7 @@ export default function ImageToVideoPage() {
     const imagesToShow = allImages.slice(startIndex, endIndex)
     setDisplayedImages(imagesToShow)
 
-    // If we just loaded the first page and have images, select the first one
-    if (currentPage === 0 && imagesToShow.length > 0 && !selectedImage) {
+    if (currentPage === 0 && imagesToShow.length > 0 && !selectedImage && !selectedImageIdFromStorage) {
       const firstImage = imagesToShow[0]
       setSelectedImage(firstImage)
       fetchVideosByImage(firstImage.id)
@@ -255,24 +295,55 @@ export default function ImageToVideoPage() {
   }
   const handleDelete = async () => {
     if (!selectedImage) return
-    const response = await fetch(`${baseUrl}/gallery/delete/${selectedImage.id}/`, {
+
+    try {
+      // Get the index of the current image in the displayed images
+      const currentIndex = displayedImages.findIndex((img) => img.id === selectedImage.id)
+
+      // Store the ID to be deleted
+      const idToDelete = selectedImage.id
+
+      // Make the delete request
+      const response = await fetch(`${baseUrl}/gallery/delete/${idToDelete}/`, {
         method: "DELETE",
         headers: {
           "Content-Type": "application/json",
-        }
+        },
       })
-      fetchImages()
-      {selectedImage ? (
-        <img
-        src={selectedImage.url || "/placeholder.svg"}
-        alt="Preview"
-        className="w-full h-full object-cover"
-        />
-    ) : (
-        <div className="w-full h-full flex items-center justify-center text-gray-400">
-        No image selected
-        </div>
-    )}
+
+      if (!response.ok) {
+        throw new Error("Failed to delete image")
+      }
+
+      // Update allImages by removing the deleted image
+      const updatedImages = allImages.filter((img) => img.id !== idToDelete)
+      setAllImages(updatedImages)
+
+      // Update displayedImages
+      const updatedDisplayed = displayedImages.filter((img) => img.id !== idToDelete)
+      setDisplayedImages(updatedDisplayed)
+
+      // Select a new image if available
+      if (updatedDisplayed.length > 0) {
+        // Try to select the image at the same position or the previous one
+        const newIndex = Math.min(currentIndex, updatedDisplayed.length - 1)
+        const newSelectedImage = updatedDisplayed[newIndex]
+        setSelectedImage(newSelectedImage)
+        fetchVideosByImage(newSelectedImage.id)
+      } else if (updatedImages.length > 0) {
+        // If no images on current page but there are other pages
+        // Go to the previous page if we're not on the first page
+        if (currentPage > 0) {
+          setCurrentPage(currentPage - 1)
+        }
+      } else {
+        // No images left
+        setSelectedImage(null)
+        setVideos([])
+      }
+    } catch (error) {
+      console.error("Error deleting image:", error)
+    }
   }
   const handleGenerate = async () => {
     if (!selectedImage) return
@@ -315,7 +386,11 @@ export default function ImageToVideoPage() {
     // Don't set isGenerating to false here - it will be set to false when polling completes
   }
 
-  const handleBack = () => console.log("Back clicked")
+  const router = useRouter();
+
+  const handleBack = () => {
+    router.push('/avatars');
+  };
   const handleCreateImage = () => console.log("Create image clicked")
 
   // Check if we can navigate to previous/next pages
@@ -605,7 +680,7 @@ export default function ImageToVideoPage() {
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute top-1 right-1 w-4 h-4 bg-gray-800 rounded-full flex items-center justify-center">
-                      <span className="text-white text-[8px]">0</span>
+                      <span className="text-white text-[8px]">{image.videos_count || 0}</span>
                     </div>
                     {/* Show a small indicator if this image has a video being generated */}
                     {image.id === generatingImageId && (
