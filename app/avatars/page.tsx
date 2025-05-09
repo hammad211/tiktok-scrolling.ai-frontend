@@ -45,9 +45,10 @@ export default function DashboardPage() {
     try {
       localStorage.removeItem("selectedImageId")
       const user = JSON.parse(localStorage.getItem("user") || "{}");
+      const jwtToken = localStorage.getItem("jwtToken") || "{}";
       const res = await fetch(`${baseUrl}/${endpoint}/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" , "Authorization": `Bearer ${jwtToken}`},
         body: JSON.stringify({ email: user?.user?.email, latest: true }),
       });
 
@@ -89,9 +90,14 @@ export default function DashboardPage() {
       setImages((prev) => [{ id: loadingId, url: "loading" }, ...prev])
 
       // Upload file
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
       const res = await fetch(`${baseUrl}/upload-files/`, {
         method: "POST",
         body: formData,
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${jwtToken}`
+        },
       })
 
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
@@ -141,9 +147,10 @@ export default function DashboardPage() {
     setImages((prev) => [{ id: loadingId, url: "loading" }, ...prev.slice(0, -1)]);
 
     try {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}";
       const res = await fetch(`${baseUrl}/api/generate-image/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" , "Authorization": `Bearer ${jwtToken}`},
         body: JSON.stringify(payload),
       });
 

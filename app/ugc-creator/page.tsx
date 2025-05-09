@@ -138,10 +138,12 @@ export default function ImageToVideoPage() {
   const fetchImages = async () => {
     setIsLoadingImages(true)
     try {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
       const res = await fetch(`${baseUrl}/get-all-images/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Authorization": `Bearer ${jwtToken}`
         },
         body: JSON.stringify({
           email: user?.user?.email,
@@ -167,10 +169,12 @@ export default function ImageToVideoPage() {
 
   const fetchVideosByImage = async (imageId: string) => {
     try {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
       const response = await fetch(`${baseUrl}/get-videos-by-image/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Authorization": `Bearer ${jwtToken}`
         },
         body: JSON.stringify({
           email: user?.user?.email,
@@ -223,10 +227,12 @@ export default function ImageToVideoPage() {
   // Check video generation status
   const checkVideoStatus = async (id: string) => {
     try {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
       const response = await fetch(`${baseUrl}/get-video-from-id/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Authorization": `Bearer ${jwtToken}`
         },
         body: JSON.stringify({
           id: id,
@@ -304,10 +310,12 @@ export default function ImageToVideoPage() {
       const idToDelete = selectedImage.id
 
       // Make the delete request
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
       const response = await fetch(`${baseUrl}/gallery/delete/${idToDelete}/`, {
         method: "DELETE",
         headers: {
           "Content-Type": "application/json",
+          "Authorization": `Bearer ${jwtToken}`
         },
       })
 
@@ -351,10 +359,12 @@ export default function ImageToVideoPage() {
     setIsGenerating(true)
     try {
       console.log("Sending request to generate video with:", videoPrompt)
+      const jwtToken = localStorage.getItem("jwtToken") || "{}";
       const response = await fetch(`${baseUrl}/api/generate-video-from-image/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Authorization": `Bearer ${jwtToken}`
         },
         body: JSON.stringify({
           prompt: videoPrompt,

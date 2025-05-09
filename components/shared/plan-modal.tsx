@@ -54,7 +54,11 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
 
   const fetchPlans = async () => {
     try {
-      const res = await fetch(`${baseUrl}/get-all-plans/`);
+      const jwtToken = localStorage.getItem("jwtToken") || "{}";
+      const res = await fetch(`${baseUrl}/get-all-plans/`, {
+        method: "GET",
+        headers: { "Content-Type": "application/json" , "Authorization": `Bearer ${jwtToken}`}
+      });
       if (!res.ok) throw new Error("Failed to fetch plans");
       const data = await res.json();
       setPlans(data.plans.slice(0, 3));
@@ -67,9 +71,10 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
 
   const fetchCurrentPlan = async () => {
     try {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}";
       const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" , "Authorization": `Bearer ${jwtToken}`},
         body: JSON.stringify({ email: user?.user?.email }),
       });
       if (!res.ok) return;
@@ -82,9 +87,10 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
 
   const handleUpgrade = async (priceId: string) => {
     try {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}";
       const res = await fetch(`${baseUrl}/create-checkout-session/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" , "Authorization": `Bearer ${jwtToken}`},
         body: JSON.stringify({
           price_id: priceId,
           email: user?.user?.email,
@@ -101,9 +107,10 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
 
   const handleCancelSubscription = async () => {
     try {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}";
       const res = await fetch(`${baseUrl}/cancel-subscription/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${jwtToken}` },
         body: JSON.stringify({ email: user?.user?.email }),
       });
 
