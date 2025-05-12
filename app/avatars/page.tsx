@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, HelpCircle, Star } from "lucide-react";
 import Image from "next/image";
 import { Textarea } from "@/components/ui/textarea";
+import { useRouter } from "next/navigation"
 
 const examplePlaceholders = [
   "e.g. Indian girl, sunset in background",
@@ -24,6 +25,7 @@ interface Video {
 }
 
 export default function DashboardPage() {
+  const router = useRouter()
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [placeholder, setPlaceholder] = useState("");
   const [index, setIndex] = useState(0);
@@ -31,13 +33,22 @@ export default function DashboardPage() {
   const [images, setImages] = useState<Image[]>([]);
   const [videos, setVideos] = useState<Video[]>([]);
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const handleImageSelect = (imageId: string) => {
+    if (imageId && imageId !== "loading") {
+      localStorage.setItem("selectedImageId", imageId)
+      router.push("/ugc-creator")
+    }
+  }
 
   const getData = async (endpoint: string, method: "images" | "videos") => {
     try {
+      localStorage.removeItem("selectedImageId")
       const user = JSON.parse(localStorage.getItem("user") || "{}");
+      const jwtToken = localStorage.getItem("jwtToken") || "{}";
       const res = await fetch(`${baseUrl}/${endpoint}/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" , "Authorization": `Bearer ${jwtToken}`},
         body: JSON.stringify({ email: user?.user?.email, latest: true }),
       });
 
@@ -58,6 +69,62 @@ export default function DashboardPage() {
     getData("get-all-videos", "videos");
     getData("get-all-images", "images");
   }, []);
+
+  const handleFileUpload = async (file: File) => {
+    try {
+      const user = JSON.parse(localStorage.getItem("user") || "{}")
+      const email = user.user?.email
+
+      if (!email) {
+        alert("User email not found. Please log in again.")
+        return
+      }
+
+      // Create FormData
+      const formData = new FormData()
+      formData.append("email", email)
+      formData.append("file", file)
+
+      // Add loading placeholder
+      const loadingId = `loading-${Date.now()}`
+      setImages((prev) => [{ id: loadingId, url: "loading" }, ...prev])
+
+      // Upload file
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+      const res = await fetch(`${baseUrl}/upload-files/`, {
+        method: "POST",
+        body: formData,
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${jwtToken}`
+        },
+      })
+
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+      setTimeout(() => {
+        getData("get-all-images", "images");
+      }, 1)
+      // Refresh images to show the newly uploaded one
+      // getData("get-all-images", "images");
+      // const newImage = { id: Date.now().toString(), url: URL.createObjectURL(file) }
+      // setImages((prevImages) => [...prevImages, newImage])
+    } catch (error) {
+      console.error("Error uploading file:", error)
+      // Remove loading placeholder on error
+      setImages((prev) => prev.filter((img) => img.url !== "loading"))
+    }
+  }
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      handleFileUpload(file)
+      // Reset the file input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ""
+      }
+    }
+  }
 
   const handleGenerate = async () => {
     const user = JSON.parse(localStorage.getItem("user") || "{}");
@@ -80,9 +147,10 @@ export default function DashboardPage() {
     setImages((prev) => [{ id: loadingId, url: "loading" }, ...prev.slice(0, -1)]);
 
     try {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}";
       const res = await fetch(`${baseUrl}/api/generate-image/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" , "Authorization": `Bearer ${jwtToken}`},
         body: JSON.stringify(payload),
       });
 
@@ -93,6 +161,12 @@ export default function DashboardPage() {
       setImages((prev) => prev.filter((img) => img.id !== loadingId));
     }
   };
+
+  const handleUploadClick = () => {
+    if (fileInputRef.current) {
+      fileInputRef.current.click()
+    }
+  }
 
   useEffect(() => {
     const currentText = examplePlaceholders[index];
@@ -143,34 +217,52 @@ export default function DashboardPage() {
         </div>
 
         <div className="mb-6 flex items-center justify-between text-sm">
-          <span className="text-gray-500">or upload a photo</span>
+          <span
+            className="text-gray-500 cursor-pointer hover:text-gray-700"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            or upload a photo
+          </span>
+          <input type="file" ref={fileInputRef} onChange={handleFileChange} accept="image/*" className="hidden" />
         </div>
 
         <div className="mb-8">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-base font-medium text-gray-800">Recent photos</h2>
-            <Button variant="link" className="text-sm text-gray-500 hover:text-gray-700">
+            <Button
+              variant="link"
+              className="text-sm text-gray-500 hover:text-gray-700"
+              onClick={() => router.push("/ugc-creator")}
+            >
               View photos
             </Button>
           </div>
 
           <div className="grid grid-cols-7 gap-2">
             {images.map(({ id, url }) => (
-              <div key={id} className="aspect-square overflow-hidden rounded-md bg-gray-100 flex items-center justify-center">
+              <div
+                key={id}
+                className="aspect-square overflow-hidden rounded-md bg-gray-100 flex items-center justify-center group relative cursor-pointer"
+                onClick={() => url !== "loading" && handleImageSelect(id)}
+              >
                 {url === "loading" ? (
                   <span className="text-sm text-gray-500 animate-pulse">Generating...</span>
                 ) : (
-                  <Image
-                    src={url}
-                    alt={`Recent photo ${id}`}
-                    width={80}
-                    height={80}
-                    className="h-full w-full object-cover"
-                  />
+                  <>
+                    <Image
+                      src={url}
+                      alt={`Recent photo ${id}`}
+                      width={80}
+                      height={80}
+                      className="h-full w-full object-cover transform transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-10 transition duration-300"></div>
+                  </>
                 )}
               </div>
             ))}
           </div>
+
         </div>
       </div>
 

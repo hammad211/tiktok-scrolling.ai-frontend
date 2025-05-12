@@ -18,10 +18,12 @@ export default function VideoGallery() {
     try {
       const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
       const user = JSON.parse(localStorage.getItem("user") || "{}")
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
       const res = await fetch(`${baseUrl}/get-all-videos/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Authorization": `Bearer ${jwtToken}`
         },
         body: JSON.stringify({
           email: user?.user?.email,
