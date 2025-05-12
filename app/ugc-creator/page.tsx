@@ -474,7 +474,7 @@ export default function ImageToVideoPage() {
                       <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-gray-400"></div>
                     </div>
                   ) : videos.length > 0 && videos[0] ? (
-                    videos[0].url.endsWith(".mp4") ? (
+                    videos[0].url ? (
                       <video
                         ref={(el) => (videoRefs.current[0] = el)}
                         src={videos[0].url}
@@ -497,7 +497,7 @@ export default function ImageToVideoPage() {
                 {/* Second slot - shows first video when generating for this image, otherwise second video */}
                 <div className="aspect-square bg-gray-50 border border-gray-200 rounded overflow-hidden">
                   {shouldShowLoader && videos.length > 0 ? (
-                    videos[0].url.endsWith(".mp4") ? (
+                    videos[0].url ? (
                       <video
                         ref={(el) => (videoRefs.current[1] = el)}
                         src={videos[0].url}
@@ -515,7 +515,7 @@ export default function ImageToVideoPage() {
                       />
                     )
                   ) : videos.length > 1 ? (
-                    videos[1].url.endsWith(".mp4") ? (
+                    videos[1].url ? (
                       <video
                         ref={(el) => (videoRefs.current[1] = el)}
                         src={videos[1].url}
@@ -538,7 +538,7 @@ export default function ImageToVideoPage() {
                 {/* Third slot - shows second video when generating for this image, otherwise third video */}
                 <div className="aspect-square bg-gray-50 border border-gray-200 rounded overflow-hidden">
                   {shouldShowLoader && videos.length > 1 ? (
-                    videos[1].url.endsWith(".mp4") ? (
+                    videos[1].url ? (
                       <video
                         ref={(el) => (videoRefs.current[2] = el)}
                         src={videos[1].url}
@@ -556,7 +556,7 @@ export default function ImageToVideoPage() {
                       />
                     )
                   ) : videos.length > 2 ? (
-                    videos[2].url.endsWith(".mp4") ? (
+                    videos[2].url ? (
                       <video
                         ref={(el) => (videoRefs.current[2] = el)}
                         src={videos[2].url}
@@ -579,7 +579,7 @@ export default function ImageToVideoPage() {
                 {/* Fourth slot - shows third video when generating for this image, otherwise fourth video */}
                 <div className="aspect-square bg-gray-50 border border-gray-200 rounded overflow-hidden">
                   {shouldShowLoader && videos.length > 2 ? (
-                    videos[2].url.endsWith(".mp4") ? (
+                    videos[2].url ? (
                       <video
                         ref={(el) => (videoRefs.current[3] = el)}
                         src={videos[2].url}
@@ -597,7 +597,7 @@ export default function ImageToVideoPage() {
                       />
                     )
                   ) : videos.length > 3 ? (
-                    videos[3].url.endsWith(".mp4") ? (
+                    videos[3].url ? (
                       <video
                         ref={(el) => (videoRefs.current[3] = el)}
                         src={videos[3].url}
