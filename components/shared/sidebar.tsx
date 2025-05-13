@@ -130,7 +130,7 @@ const Sidebar: React.FC = () => {
               />
               <NavItem
                 id="hook-demo"
-                href="#hook-demo"
+                href="/ugc"
                 icon={<PlaySquare size={18} />}
                 label="Hook + Demo"
                 isActive={activeItem === "hook-demo"}
