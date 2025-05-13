@@ -36,7 +36,7 @@ export default function UGCAdCreator() {
   const hooks = [
     "Imagine seeing what was trending a year ago, and what people are still advertising today?",
     "What if you could predict next year's hottest trends?",
-    "Discover the secret behind successful ad campaigns.",
+    "Discover the secret behind successful ad campaigns from the past year.",
     "How did some of the biggest brands capture the audience's attention last year?",
     "Ever wondered what ads made the biggest impact in 2023?",
     "Learn from past campaigns that changed the game forever.",
