@@ -130,7 +130,7 @@ export default function ProductDemosPage() {
       setUploadingVideos((prev) => prev.filter((video) => video.id !== tempId))
 
       // Refresh the demos list
-      getData("get-all-demos-by-id", "demos") 
+      getData("get-all-demos-by-id", "demos")
     } catch (error) {
       console.error("Error uploading video:", error)
       // Remove from uploading videos on error
