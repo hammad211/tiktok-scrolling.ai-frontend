@@ -1,36 +1,194 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react"
+import { useState, useEffect, useRef } from "react"
+import { ChevronLeft, ChevronRight, Plus, X, Star } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import Image from "next/image"
+import { useRouter } from 'next/navigation';
+
+interface Video {
+    id: string;
+    url: string;
+  }
 
 export default function UGCAdCreator() {
+  const router = useRouter();
   const [hookText, setHookText] = useState(
-    "Imagine seeing what was trending a year ago, and what people are still advertising today?"
+    "Imagine seeing what was trending a year ago, and what people are still advertising today?",
   )
+  const handleClick = () => {
+    router.push('/dashboard/settings');
+  };
+  const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
   const [selectedAvatar, setSelectedAvatar] = useState(0)
   const [selectedDemo, setSelectedDemo] = useState(1)
   const [currentHookIndex, setCurrentHookIndex] = useState(0)
+  const [demos, setDemos] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const videoRefs = useRef({})
+  const [demovideos, setDemoVideos] = useState<Video[]>([]);
+  const [avatars, setAvatars] = useState([])
+  const [avatarsuploads, setAvatarsUploads] = useState([])
 
   // Sample 10 hooks
   const hooks = [
     "Imagine seeing what was trending a year ago, and what people are still advertising today?",
     "What if you could predict next year's hottest trends?",
     "Discover the secret behind successful ad campaigns from the past year.",
-    "How did some of the biggest brands capture the audience’s attention last year?",
+    "How did some of the biggest brands capture the audience's attention last year?",
     "Ever wondered what ads made the biggest impact in 2023?",
     "Learn from past campaigns that changed the game forever.",
     "Get ahead of the curve with insights from last year's top ads.",
-    "What made last year's ads so memorable? Let’s find out.",
+    "What made last year's ads so memorable? Let's find out.",
     "Unlock the power of old trends to create fresh ad strategies.",
-    "The past holds the key to creating tomorrow's most powerful ads."
+    "The past holds the key to creating tomorrow's most powerful ads.",
   ]
 
   // Generate placeholder avatars (6 rows of 7 avatars)
-  const avatars = Array.from({ length: 40 }, (_, i) => `/placeholder.svg?height=20&width=20`)
+  // const avatars = Array.from({ length: 40 }, (_, i) => `/placeholder.svg?height=20&width=20`)
+
+  // Fetch demos when component mounts
+  useEffect(() => {
+    const fetchDemos = async () => {
+      try {
+        setIsLoading(true)
+        // Get JWT token from localStorage or your auth context
+        const jwtToken = localStorage.getItem("jwtToken") || "{}"
+        // Get user from localStorage or your auth context
+        const user = JSON.parse(localStorage.getItem("user") || "{}")
+
+        const res = await fetch(`${baseUrl}/get-all-demos-by-id/`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
+          body: JSON.stringify({
+            email: user?.user?.email,
+            latest: true,
+          }),
+        })
+
+        if (!res.ok) {
+          throw new Error("Failed to fetch demos")
+        }
+
+        const data = await res.json()
+        console.log("Fetched demos:", data.demos)
+        setDemos(data.demos || [])
+      } catch (error) {
+        console.error("Error fetching demos:", error)
+        // Set empty demos array in case of error
+        setDemos([])
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchDemos()
+  }, [baseUrl])
+
+  const getData = async (endpoint: string, method: "images" | "videos") => {
+    try {
+      localStorage.removeItem("selectedImageId")
+      const user = JSON.parse(localStorage.getItem("user") || "{}");
+      const jwtToken = localStorage.getItem("jwtToken") || "{}";
+      const res = await fetch(`${baseUrl}/get-all-demos-by-id/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" , "Authorization": `Bearer ${jwtToken}`},
+        body: JSON.stringify({ email: user?.user?.email }),
+      });
+
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+      const data = await res.json();
+
+      if (method === "videos") {
+        setDemoVideos(data.demos || []);
+      }
+    } catch (err) {
+      console.error(`Error fetching ${method}`, err);
+    }
+  };
+
+  useEffect(() => {
+    getData("get-all-demos-by-id", "videos");
+  }, []);
+
+  // Fetch default avatars when component mounts
+  useEffect(() => {
+    const fetchAvatars = async () => {
+      try {
+        // Get JWT token from localStorage or your auth context
+        const jwtToken = localStorage.getItem("jwtToken") || "{}"
+        // Get user from localStorage or your auth context
+        const user = JSON.parse(localStorage.getItem("user") || "{}")
+
+        const res = await fetch(`${baseUrl}/get-all-avatars/`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
+          body: JSON.stringify({
+            email: user?.user?.email,
+          }),
+        })
+
+        if (!res.ok) {
+          throw new Error("Failed to fetch avatars")
+        }
+
+        const data = await res.json()
+        console.log("Fetched avatars:", data.avatars)
+        setAvatars(data.avatars || [])
+      } catch (error) {
+        console.error("Error fetching avatars:", error)
+        // Set empty avatars array in case of error
+        setAvatars([])
+      }
+    }
+
+    fetchAvatars()
+  }, [baseUrl])
+
+  // Fetch uploads avatars when component mounts
+  useEffect(() => {
+    const fetchAvatarsUploads = async () => {
+      try {
+        // Get JWT token from localStorage or your auth context
+        const jwtToken = localStorage.getItem("jwtToken") || "{}"
+        // Get user from localStorage or your auth context
+        const user = JSON.parse(localStorage.getItem("user") || "{}")
+
+        const res = await fetch(`${baseUrl}/get-all-avatars-by-id/`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
+          body: JSON.stringify({
+            email: user?.user?.email,
+          }),
+        })
+
+        if (!res.ok) {
+          throw new Error("Failed to fetch avatars")
+        }
+
+        const data = await res.json()
+        console.log("Fetched avatars:", data.avatars)
+        setAvatarsUploads(data.avatars || [])
+      } catch (error) {
+        console.error("Error fetching avatars:", error)
+        // Set empty avatars array in case of error
+        setAvatarsUploads([])
+      }
+    }
+
+    fetchAvatarsUploads()
+  }, [baseUrl])
 
   // Handle click to navigate to the next hook
   const goToNextHook = () => {
@@ -112,30 +270,30 @@ export default function UGCAdCreator() {
                     </TabsTrigger>
                   </TabsList>
 
-                  <div className="flex items-center gap-2 text-gray-500">
-                    <ChevronLeft className="h-5 w-5" />
-                    <span className="text-sm">1/7</span>
-                    <ChevronRight className="h-5 w-5" />
-                  </div>
                 </div>
 
                 <TabsContent value="default" className="mt-0">
                   <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
-                    {avatars.map((avatar, index) => (
-                      <button
-                        key={index}
-                        className={`rounded-lg overflow-hidden ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
-                        onClick={() => setSelectedAvatar(index)}
-                      >
-                        <Image
-                          src={avatar || "/placeholder.svg"}
-                          alt={`Avatar ${index + 1}`}
-                          width={20} 
-                          height={20} 
-                          className="w-full h-full object-cover aspect-square"
-                        />
-                      </button>
-                    ))}
+                    {avatars.length > 0
+                      ? avatars.map((avatar, index) => (
+                          <button
+                            key={index}
+                            className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
+                            onClick={() => setSelectedAvatar(index)}
+                          >
+                            <Image
+                              src={avatar.url || "/placeholder.svg?height=80&width=80"}
+                              alt={`Avatar ${index + 1}`}
+                              width={80}
+                              height={80}
+                              className="w-[80px] h-[80px] object-cover"
+                            />
+                          </button>
+                        ))
+                      : // Show loading placeholders
+                        Array.from({ length: 40 }).map((_, index) => (
+                          <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
+                        ))}
                   </div>
                 </TabsContent>
 
@@ -146,8 +304,27 @@ export default function UGCAdCreator() {
                 </TabsContent>
 
                 <TabsContent value="uploads" className="mt-0">
-                  <div className="h-[400px] flex items-center justify-center text-gray-500">
-                    Your uploaded avatars will appear here
+                <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
+                    {avatarsuploads.length > 0
+                      ? avatarsuploads.map((avatar, index) => (
+                          <button
+                            key={index}
+                            className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
+                            onClick={() => setSelectedAvatar(index)}
+                          >
+                            <Image
+                              src={avatar.url || "/placeholder.svg?height=80&width=80"}
+                              alt={`Avatar ${index + 1}`}
+                              width={80}
+                              height={80}
+                              className="w-[80px] h-[80px] object-cover"
+                            />
+                          </button>
+                        ))
+                      : // Show loading placeholders
+                        Array.from({ length: 40 }).map((_, index) => (
+                          <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
+                        ))}
                   </div>
                 </TabsContent>
               </Tabs>
@@ -161,29 +338,58 @@ export default function UGCAdCreator() {
 
               <div className="flex gap-2 overflow-x-auto pb-2 pt-2">
                 <button
-                  className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center"
+                  className="w-14 h-24 bg-gray-300 rounded-lg flex flex-col items-center justify-center"
                   onClick={() => setSelectedDemo(0)}
                 >
                   <X className="h-4 w-4 text-gray-500" />
                   <span className="text-xs text-gray-500 mt-1 block">None</span>
                 </button>
 
-                {[1, 2, 3, 4, 5, 6].map((demo) => (
-                  <button
-                    key={demo}
-                    className={`w-16 h-16 bg-gray-300 rounded-lg ${selectedDemo === demo ? "ring-2 ring-blue-500" : ""}`}
-                    onClick={() => setSelectedDemo(demo)}
-                  >
-                    {demo === 1 && (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <span className="text-white text-xs">···</span>
+                {isLoading ? (
+                  // Show loading placeholders
+                  Array.from({ length: 6 }).map((_, index) => (
+                    <div key={index} className="w-14 h-24 bg-gray-300 rounded-lg animate-pulse" />
+                  ))
+                ) : demos.length > 0 ? (
+                  // Show fetched demos
+                  demos.map((demo, index) => (
+                    <button
+                      key={demo.id || index}
+                      className={`w-14 h-24 bg-gray-300 rounded-lg overflow-hidden ${
+                        selectedDemo === index + 1 ? "ring-2 ring-blue-500" : ""
+                      }`}
+                      onClick={() => setSelectedDemo(index + 1)}
+                    >
+                      <div className="w-full h-full flex items-center justify-center relative">
+                        {/* Video element for thumbnail */}
+                        <video
+                          ref={(el) => {
+                            if (el) videoRefs.current[index] = el
+                          }}
+                          src={demo.url}
+                          className="w-full h-full object-cover"
+                          muted
+                          playsInline
+                          onLoadedData={(e) => {
+                            // Set the current time to 0.5 seconds to get a good thumbnail frame
+                            e.currentTarget.currentTime = 0.5
+                          }}
+                        />
                       </div>
-                    )}
-                  </button>
-                ))}
+                    </button>
+                  ))
+                ) : (
+                  // No demos found message
+                  <div className="w-full flex items-center justify-center text-gray-500 py-4">
+                    No demos found. Add some demos to get started.
+                  </div>
+                )}
 
-                <button className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center">
-                  <Plus className="h-4 w-4 text-gray-500" />
+                <button
+                    onClick={handleClick}
+                    className="w-14 h-24 bg-gray-300 rounded-lg flex items-center justify-center"
+                    >
+                    <Plus className="h-4 w-4 text-gray-500" />
                 </button>
               </div>
             </div>
@@ -194,19 +400,41 @@ export default function UGCAdCreator() {
             <div className="relative bg-gray-200 rounded-lg overflow-hidden h-[700px]">
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="w-[350px] h-[700px] bg-gray-800 relative overflow-hidden">
-                  <Image
-                    src="/placeholder.svg?height=510&width=270"
-                    alt="Preview"
-                    width={270}
-                    height={510}
-                    className="w-full h-full object-cover"
-                  />
+                  {avatars.length > 0 && selectedAvatar >= 0 && avatars[selectedAvatar] ? (
+                    <Image
+                      src={avatars[selectedAvatar].url || "/placeholder.svg?height=700&width=350"}
+                      alt="Preview"
+                      width={350}
+                      height={700}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Image
+                      src="/placeholder.svg?height=700&width=350"
+                      alt="Preview"
+                      width={350}
+                      height={700}
+                      className="w-full h-full object-cover"
+                    />
+                  )}
 
-                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="absolute inset-0 flex items-center justify-center">
                     <div className="text-center text-white p-4 max-w-[320px]">
-                      <p>{hookText}</p>
+                        <p
+                        className="text-1xl font-bold"
+                        style={{
+                            textShadow: `
+                            -1px -1px 0 #000,
+                            1px -1px 0 #000,
+                            -1px  1px 0 #000,
+                            1px  1px 0 #000
+                            `
+                        }}
+                        >
+                        {hookText}
+                        </p>
                     </div>
-                  </div>
+                    </div>
 
                   <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
                     <div className="w-8 h-8 bg-white/80 rounded-md flex items-center justify-center">
@@ -226,6 +454,20 @@ export default function UGCAdCreator() {
           </div>
         </CardContent>
       </Card>
+      <div className="mb-4 flex items-center justify-between mt-5">
+        <h2 className="text-2xl font-semibold text-gray-800 mb-4">My Demo Videos<span className="text-gray-500">({demovideos.length})</span></h2>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        {demovideos.map(({ id, url }) => (
+          <div key={id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+            <video
+              src={url}
+              controls
+              className="w-full h-full object-cover"
+            />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
