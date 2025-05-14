@@ -1,26 +1,26 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { ChevronLeft, ChevronRight, Plus, X, Star } from "lucide-react"
+import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import Image from "next/image"
-import { useRouter } from 'next/navigation';
+import { useRouter } from "next/navigation"
 
 interface Video {
-    id: string;
-    url: string;
-  }
+  id: string
+  url: string
+}
 
 export default function UGCAdCreator() {
-  const router = useRouter();
+  const router = useRouter()
   const [hookText, setHookText] = useState(
     "Imagine seeing what was trending a year ago, and what people are still advertising today?",
   )
   const handleClick = () => {
-    router.push('/dashboard/settings');
-  };
+    router.push("/dashboard/settings")
+  }
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
   const [selectedAvatar, setSelectedAvatar] = useState(0)
   const [selectedDemo, setSelectedDemo] = useState(1)
@@ -28,9 +28,12 @@ export default function UGCAdCreator() {
   const [demos, setDemos] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const videoRefs = useRef({})
-  const [demovideos, setDemoVideos] = useState<Video[]>([]);
+  const [demovideos, setDemoVideos] = useState<Video[]>([])
   const [avatars, setAvatars] = useState([])
   const [avatarsuploads, setAvatarsUploads] = useState([])
+  const [generatingVideos, setGeneratingVideos] = useState<
+    { id: string; status: "generating" | "completed"; url?: string }[]
+  >([])
 
   // Sample 10 hooks
   const hooks = [
@@ -93,28 +96,30 @@ export default function UGCAdCreator() {
   const getData = async (endpoint: string, method: "images" | "videos") => {
     try {
       localStorage.removeItem("selectedImageId")
-      const user = JSON.parse(localStorage.getItem("user") || "{}");
-      const jwtToken = localStorage.getItem("jwtToken") || "{}";
-      const res = await fetch(`${baseUrl}/get-all-demos-by-id/`, {
+      const user = JSON.parse(localStorage.getItem("user") || "{}")
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+      const res = await fetch(`${baseUrl}/get-all-videos/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" , "Authorization": `Bearer ${jwtToken}`},
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwtToken}` },
         body: JSON.stringify({ email: user?.user?.email }),
-      });
+      })
 
-      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-      const data = await res.json();
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+      const data = await res.json()
 
       if (method === "videos") {
-        setDemoVideos(data.demos || []);
+        setDemoVideos(data.videos || [])
+        // Clear the generatingVideos array since they should now be in demovideos
+        setGeneratingVideos((prev) => prev.filter((video) => video.status === "generating"))
       }
     } catch (err) {
-      console.error(`Error fetching ${method}`, err);
+      console.error(`Error fetching ${method}`, err)
     }
-  };
+  }
 
   useEffect(() => {
-    getData("get-all-demos-by-id", "videos");
-  }, []);
+    getData("get-all-demos-by-id", "videos")
+  }, [])
 
   // Fetch default avatars when component mounts
   useEffect(() => {
@@ -269,7 +274,6 @@ export default function UGCAdCreator() {
                       Uploads
                     </TabsTrigger>
                   </TabsList>
-
                 </div>
 
                 <TabsContent value="default" className="mt-0">
@@ -281,13 +285,25 @@ export default function UGCAdCreator() {
                             className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
                             onClick={() => setSelectedAvatar(index)}
                           >
-                            <Image
-                              src={avatar.url || "/placeholder.svg?height=80&width=80"}
-                              alt={`Avatar ${index + 1}`}
-                              width={80}
-                              height={80}
-                              className="w-[80px] h-[80px] object-cover"
-                            />
+                            {/* Check if the avatar is a video file (e.g., .mp4) */}
+                            {avatar.url ? (
+                              <video
+                                src={avatar.url}
+                                className="w-[80px] h-[80px] object-cover"
+                                muted
+                                loop
+                                playsInline
+                              />
+                            ) : (
+                              // If it's not a video, fallback to an image (or placeholder)
+                              <img
+                                alt={`Avatar ${index + 1}`}
+                                src={avatar.url || "/placeholder.svg?height=80&width=80"}
+                                width={80}
+                                height={80}
+                                className="w-[80px] h-[80px] object-cover"
+                              />
+                            )}
                           </button>
                         ))
                       : // Show loading placeholders
@@ -304,7 +320,7 @@ export default function UGCAdCreator() {
                 </TabsContent>
 
                 <TabsContent value="uploads" className="mt-0">
-                <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
+                  <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
                     {avatarsuploads.length > 0
                       ? avatarsuploads.map((avatar, index) => (
                           <button
@@ -312,13 +328,25 @@ export default function UGCAdCreator() {
                             className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
                             onClick={() => setSelectedAvatar(index)}
                           >
-                            <Image
-                              src={avatar.url || "/placeholder.svg?height=80&width=80"}
-                              alt={`Avatar ${index + 1}`}
-                              width={80}
-                              height={80}
-                              className="w-[80px] h-[80px] object-cover"
-                            />
+                            {/* Check if the avatar is a video file */}
+                            {avatar.url ? (
+                              <video
+                                src={avatar.url}
+                                className="w-[80px] h-[80px] object-cover"
+                                muted
+                                loop
+                                playsInline
+                              />
+                            ) : (
+                              // Fallback to Image if it's not a video
+                              <Image
+                                src={avatar.url || "/placeholder.svg?height=80&width=80"}
+                                alt={`Avatar ${index + 1}`}
+                                width={80}
+                                height={80}
+                                className="w-[80px] h-[80px] object-cover"
+                              />
+                            )}
                           </button>
                         ))
                       : // Show loading placeholders
@@ -386,10 +414,10 @@ export default function UGCAdCreator() {
                 )}
 
                 <button
-                    onClick={handleClick}
-                    className="w-14 h-24 bg-gray-300 rounded-lg flex items-center justify-center"
-                    >
-                    <Plus className="h-4 w-4 text-gray-500" />
+                  onClick={handleClick}
+                  className="w-14 h-24 bg-gray-300 rounded-lg flex items-center justify-center"
+                >
+                  <Plus className="h-4 w-4 text-gray-500" />
                 </button>
               </div>
             </div>
@@ -401,14 +429,30 @@ export default function UGCAdCreator() {
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="w-[350px] h-[700px] bg-gray-800 relative overflow-hidden">
                   {avatars.length > 0 && selectedAvatar >= 0 && avatars[selectedAvatar] ? (
-                    <Image
-                      src={avatars[selectedAvatar].url || "/placeholder.svg?height=700&width=350"}
-                      alt="Preview"
-                      width={350}
-                      height={700}
-                      className="w-full h-full object-cover"
-                    />
+                    // Check if the selected avatar is a video file
+                    avatars[selectedAvatar].url ? (
+                      <video
+                        src={avatars[selectedAvatar].url || "/placeholder-video.mp4"}
+                        alt="Preview"
+                        width={350}
+                        height={700}
+                        className="w-full h-full object-cover"
+                        muted
+                        loop
+                        playsInline
+                        autoPlay // Ensures the video plays automatically
+                      />
+                    ) : (
+                      <Image
+                        src={avatars[selectedAvatar].url || "/placeholder.svg?height=700&width=350"}
+                        alt="Preview"
+                        width={350}
+                        height={700}
+                        className="w-full h-full object-cover"
+                      />
+                    )
                   ) : (
+                    // Fallback placeholder image for avatars
                     <Image
                       src="/placeholder.svg?height=700&width=350"
                       alt="Preview"
@@ -417,24 +461,23 @@ export default function UGCAdCreator() {
                       className="w-full h-full object-cover"
                     />
                   )}
-
-                    <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="absolute inset-0 flex items-center justify-center">
                     <div className="text-center text-white p-4 max-w-[320px]">
-                        <p
+                      <p
                         className="text-1xl font-bold"
                         style={{
-                            textShadow: `
+                          textShadow: `
                             -1px -1px 0 #000,
                             1px -1px 0 #000,
                             -1px  1px 0 #000,
                             1px  1px 0 #000
-                            `
+                            `,
                         }}
-                        >
+                      >
                         {hookText}
-                        </p>
+                      </p>
                     </div>
-                    </div>
+                  </div>
 
                   <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
                     <div className="w-8 h-8 bg-white/80 rounded-md flex items-center justify-center">
@@ -450,21 +493,101 @@ export default function UGCAdCreator() {
                 </div>
               </div>
             </div>
-            <Button className="bg-orange-500 hover:bg-orange-600 text-white py-2 rounded-md w-full">Create</Button>
+            <Button
+              className="bg-orange-500 hover:bg-orange-600 text-white py-2 rounded-md w-full"
+              onClick={async () => {
+                try {
+                  const jwtToken = localStorage.getItem("jwtToken") || "{}"
+                  // Get user from localStorage or your auth context
+                  const user = JSON.parse(localStorage.getItem("user") || "{}")
+
+                  // Generate a temporary ID for tracking this video generation
+                  const tempId = `temp-${Date.now()}`
+
+                  // Add to generating videos with status "generating"
+                  setGeneratingVideos((prev) => [
+                    ...prev,
+                    {
+                      id: tempId,
+                      status: "generating",
+                    },
+                  ])
+
+                  const res = await fetch(`${baseUrl}/create-video/`, {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json",
+                      Authorization: `Bearer ${jwtToken}`,
+                    },
+                    body: JSON.stringify({
+                      email: user?.user?.email,
+                      hook: hookText,
+                      avatar_url: avatars[selectedAvatar]?.url || "",
+                      demo_url: demos[selectedDemo - 1]?.url || "",
+                    }),
+                  })
+
+                  if (!res.ok) {
+                    throw new Error("Failed to create video")
+                  }
+
+                  const data = await res.json()
+                  console.log("Video creation response:", data)
+
+                  // Update the generating video with completed status and URL
+                  if (data.video_url) {
+                    // Check if this URL already exists in demovideos to avoid duplicates
+                    const urlExists = demovideos.some((video) => video.url === data.video_url)
+
+                    if (!urlExists) {
+                      setGeneratingVideos((prev) =>
+                        prev.map((video) =>
+                          video.id === tempId ? { ...video, status: "completed", url: data.video_url } : video,
+                        ),
+                      )
+                    } else {
+                      // If the URL already exists in demovideos, remove it from generatingVideos
+                      setGeneratingVideos((prev) => prev.filter((video) => video.id !== tempId))
+                    }
+
+                    // Refresh the videos list
+                    getData("get-all-demos-by-id", "videos")
+                  }
+                } catch (error) {
+                  console.error("Error creating video:", error)
+                  // Handle error state
+                }
+              }}
+            >
+              Create
+            </Button>
           </div>
         </CardContent>
       </Card>
       <div className="mb-4 flex items-center justify-between mt-5">
-        <h2 className="text-2xl font-semibold text-gray-800 mb-4">My Demo Videos<span className="text-gray-500">({demovideos.length})</span></h2>
+        <h2 className="text-2xl font-semibold text-gray-800 mb-4">
+          My Videos<span className="text-gray-500">({demovideos.length + generatingVideos.length})</span>
+        </h2>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        {/* Videos being generated */}
+        {generatingVideos.map((video) => (
+          <div key={video.id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+            {video.status === "generating" ? (
+              <div className="w-full h-full flex flex-col items-center justify-center p-4">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mb-2"></div>
+                <p className="text-sm text-center text-gray-600">Generating video...</p>
+              </div>
+            ) : (
+              <video src={video.url} controls className="w-full h-full object-cover" />
+            )}
+          </div>
+        ))}
+
+        {/* Existing videos */}
         {demovideos.map(({ id, url }) => (
           <div key={id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
-            <video
-              src={url}
-              controls
-              className="w-full h-full object-cover"
-            />
+            <video src={url} controls className="w-full h-full object-cover" />
           </div>
         ))}
       </div>
