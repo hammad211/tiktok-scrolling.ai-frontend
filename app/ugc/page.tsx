@@ -95,7 +95,7 @@ export default function UGCAdCreator() {
       localStorage.removeItem("selectedImageId")
       const user = JSON.parse(localStorage.getItem("user") || "{}");
       const jwtToken = localStorage.getItem("jwtToken") || "{}";
-      const res = await fetch(`${baseUrl}/get-all-demos-by-id/`, {
+      const res = await fetch(`${baseUrl}/get-all-videos/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" , "Authorization": `Bearer ${jwtToken}`},
         body: JSON.stringify({ email: user?.user?.email }),
@@ -105,7 +105,7 @@ export default function UGCAdCreator() {
       const data = await res.json();
 
       if (method === "videos") {
-        setDemoVideos(data.demos || []);
+        setDemoVideos(data.videos || []);
       }
     } catch (err) {
       console.error(`Error fetching ${method}`, err);
@@ -273,28 +273,41 @@ export default function UGCAdCreator() {
                 </div>
 
                 <TabsContent value="default" className="mt-0">
-                  <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
+                <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
                     {avatars.length > 0
-                      ? avatars.map((avatar, index) => (
-                          <button
+                        ? avatars.map((avatar, index) => (
+                            <button
                             key={index}
                             className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
                             onClick={() => setSelectedAvatar(index)}
-                          >
-                            <Image
-                              src={avatar.url || "/placeholder.svg?height=80&width=80"}
-                              alt={`Avatar ${index + 1}`}
-                              width={80}
-                              height={80}
-                              className="w-[80px] h-[80px] object-cover"
-                            />
-                          </button>
+                            >
+                            {/* Check if the avatar is a video file (e.g., .mp4) */}
+                            {avatar.url ? (
+                                <video
+                                src={avatar.url}
+                                className="w-[80px] h-[80px] object-cover"
+                                muted
+                                loop
+                                playsInline
+                                />
+                            ) : (
+                                // If it's not a video, fallback to an image (or placeholder)
+                                <img
+                                alt={`Avatar ${index + 1}`}
+                                src={avatar.url || "/placeholder.svg?height=80&width=80"}
+                                width={80}
+                                height={80}
+                                className="w-[80px] h-[80px] object-cover"
+                                />
+                            )}
+                            </button>
                         ))
-                      : // Show loading placeholders
+                        : // Show loading placeholders
                         Array.from({ length: 40 }).map((_, index) => (
-                          <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
+                            <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
                         ))}
-                  </div>
+                    </div>
+
                 </TabsContent>
 
                 <TabsContent value="my-ugc" className="mt-0">
@@ -306,26 +319,39 @@ export default function UGCAdCreator() {
                 <TabsContent value="uploads" className="mt-0">
                 <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
                     {avatarsuploads.length > 0
-                      ? avatarsuploads.map((avatar, index) => (
-                          <button
+                        ? avatarsuploads.map((avatar, index) => (
+                            <button
                             key={index}
                             className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
                             onClick={() => setSelectedAvatar(index)}
-                          >
-                            <Image
-                              src={avatar.url || "/placeholder.svg?height=80&width=80"}
-                              alt={`Avatar ${index + 1}`}
-                              width={80}
-                              height={80}
-                              className="w-[80px] h-[80px] object-cover"
-                            />
-                          </button>
+                            >
+                            {/* Check if the avatar is a video file */}
+                            {avatar.url ? (
+                                <video
+                                src={avatar.url}
+                                className="w-[80px] h-[80px] object-cover"
+                                muted
+                                loop
+                                playsInline
+                                />
+                            ) : (
+                                // Fallback to Image if it's not a video
+                                <Image
+                                src={avatar.url || "/placeholder.svg?height=80&width=80"}
+                                alt={`Avatar ${index + 1}`}
+                                width={80}
+                                height={80}
+                                className="w-[80px] h-[80px] object-cover"
+                                />
+                            )}
+                            </button>
                         ))
-                      : // Show loading placeholders
+                        : // Show loading placeholders
                         Array.from({ length: 40 }).map((_, index) => (
-                          <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
+                            <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
                         ))}
-                  </div>
+                    </div>
+
                 </TabsContent>
               </Tabs>
             </div>
@@ -400,24 +426,39 @@ export default function UGCAdCreator() {
             <div className="relative bg-gray-200 rounded-lg overflow-hidden h-[700px]">
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="w-[350px] h-[700px] bg-gray-800 relative overflow-hidden">
-                  {avatars.length > 0 && selectedAvatar >= 0 && avatars[selectedAvatar] ? (
+                {avatars.length > 0 && selectedAvatar >= 0 && avatars[selectedAvatar] ? (
+                    // Check if the selected avatar is a video file
+                    avatars[selectedAvatar].url ? (
+                        <video
+                        src={avatars[selectedAvatar].url || "/placeholder-video.mp4"}
+                        alt="Preview"
+                        width={350}
+                        height={700}
+                        className="w-full h-full object-cover"
+                        muted
+                        loop
+                        playsInline
+                        autoPlay // Ensures the video plays automatically
+                        />
+                    ) : (
+                        <Image
+                        src={avatars[selectedAvatar].url || "/placeholder.svg?height=700&width=350"}
+                        alt="Preview"
+                        width={350}
+                        height={700}
+                        className="w-full h-full object-cover"
+                        />
+                    )
+                    ) : (
+                    // Fallback placeholder image for avatars
                     <Image
-                      src={avatars[selectedAvatar].url || "/placeholder.svg?height=700&width=350"}
-                      alt="Preview"
-                      width={350}
-                      height={700}
-                      className="w-full h-full object-cover"
+                        src="/placeholder.svg?height=700&width=350"
+                        alt="Preview"
+                        width={350}
+                        height={700}
+                        className="w-full h-full object-cover"
                     />
-                  ) : (
-                    <Image
-                      src="/placeholder.svg?height=700&width=350"
-                      alt="Preview"
-                      width={350}
-                      height={700}
-                      className="w-full h-full object-cover"
-                    />
-                  )}
-
+                    )}
                     <div className="absolute inset-0 flex items-center justify-center">
                     <div className="text-center text-white p-4 max-w-[320px]">
                         <p
@@ -455,7 +496,7 @@ export default function UGCAdCreator() {
         </CardContent>
       </Card>
       <div className="mb-4 flex items-center justify-between mt-5">
-        <h2 className="text-2xl font-semibold text-gray-800 mb-4">My Demo Videos<span className="text-gray-500">({demovideos.length})</span></h2>
+        <h2 className="text-2xl font-semibold text-gray-800 mb-4">My Videos<span className="text-gray-500">({demovideos.length})</span></h2>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
         {demovideos.map(({ id, url }) => (
