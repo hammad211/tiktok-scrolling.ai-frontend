@@ -6,6 +6,7 @@ interface CardData {
   icon: IconType;
   title: string;
   description: string;
+  href: string;
 }
 
 const cards: CardData[] = [
@@ -13,16 +14,19 @@ const cards: CardData[] = [
     icon: "video",
     title: 'Create UGC videos',
     description: "Create & publish UGC videos promoting your product demo",
+    href: "/ugc"
   },
   {
     icon: "user",
     title: "UGC Avatar Generator",
     description: 'Create custom AI avatars for the UGC "hook + demo" video format',
+    href: "/ugc-creator"
   },
   {
     icon: "zap",
     title: "Hook Generator",
     description: "Auto-magically generate and save viral hooks for your videos",
+    href: "/dashboard/hooks"
   },
 ];
 
