@@ -24,11 +24,6 @@ const cards: CardData[] = [
     title: "Hook Generator",
     description: "Auto-magically generate and save viral hooks for your videos",
   },
-  {
-    icon: "image",
-    title: "Create greenscreen meme videos",
-    description: "Create reactive meme videos about your product or service",
-  },
 ];
 
 export default function featureCardGrid() {

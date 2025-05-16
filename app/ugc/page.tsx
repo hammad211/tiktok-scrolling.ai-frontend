@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { ChevronLeft, ChevronRight, Plus, X, AlertCircle } from "lucide-react"
+import { ChevronLeft, ChevronRight, Plus, X, AlertCircle, Trash2 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
@@ -377,6 +377,30 @@ export default function UGCAdCreator() {
   useEffect(() => {
     console.log("Current generatingVideos state:", generatingVideos)
   }, [generatingVideos])
+
+  const deleteVideo = async (videoId) => {
+    try {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+
+      const res = await fetch(`${baseUrl}/gallery/delete/${videoId}/`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+      })
+
+      if (!res.ok) {
+        throw new Error("Failed to delete video")
+      }
+
+      // Refresh videos after deletion
+      getData("get-all-demos-by-id", "videos")
+    } catch (error) {
+      console.error("Error deleting video:", error)
+      setError("Failed to delete video. Please try again.")
+    }
+  }
 
   return (
     <div className="w-full p-4">
@@ -789,6 +813,17 @@ export default function UGCAdCreator() {
         {/* Videos being generated */}
         {generatingVideos.map((video) => (
           <div key={video.id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+            {video.status === "completed" && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation()
+                  deleteVideo(video.id)
+                }}
+                className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
+              >
+                <Trash2 className="h-4 w-4 text-white" />
+              </button>
+            )}
             {video.status === "generating" ? (
               <div className="w-full h-full flex flex-col items-center justify-center p-4">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mb-2"></div>
@@ -817,6 +852,15 @@ export default function UGCAdCreator() {
         {/* Existing videos */}
         {demovideos.map(({ id, url }) => (
           <div key={id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                deleteVideo(id)
+              }}
+              className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
+            >
+              <Trash2 className="h-4 w-4 text-white" />
+            </button>
             <video src={url} controls className="w-full h-full object-cover" />
           </div>
         ))}
