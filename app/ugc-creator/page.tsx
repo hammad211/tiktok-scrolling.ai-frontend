@@ -5,7 +5,7 @@ import { ArrowLeft, Trash2, ChevronUp, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
-import { useRouter } from 'next/navigation';
+import { useRouter } from "next/navigation"
 
 // Updated Image interface to include prompt
 interface Image {
@@ -68,7 +68,7 @@ export default function ImageToVideoPage() {
     if (selectedImageIdFromStorage && allImages.length > 0) {
       console.log("Looking for image with ID:", selectedImageIdFromStorage)
 
-      const imageToSelect = allImages.find((img) => String(img.id) === selectedImageIdFromStorage);
+      const imageToSelect = allImages.find((img) => String(img.id) === selectedImageIdFromStorage)
       if (imageToSelect) {
         console.log("Found image to select:", imageToSelect)
         // Set the selected image
@@ -143,7 +143,7 @@ export default function ImageToVideoPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${jwtToken}`
+          Authorization: `Bearer ${jwtToken}`,
         },
         body: JSON.stringify({
           email: user?.user?.email,
@@ -174,7 +174,7 @@ export default function ImageToVideoPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${jwtToken}`
+          Authorization: `Bearer ${jwtToken}`,
         },
         body: JSON.stringify({
           email: user?.user?.email,
@@ -232,7 +232,7 @@ export default function ImageToVideoPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${jwtToken}`
+          Authorization: `Bearer ${jwtToken}`,
         },
         body: JSON.stringify({
           id: id,
@@ -379,7 +379,10 @@ export default function ImageToVideoPage() {
       console.log("API Response:", data)
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to generate video")
+        // Display the error message from the API response
+        alert(data.error || "Failed to generate video")
+        setIsGenerating(false)
+        return
       }
 
       // Start polling with the received ID
@@ -391,16 +394,17 @@ export default function ImageToVideoPage() {
       }
     } catch (error) {
       console.error("Error generating video:", error)
+      alert("An error occurred while generating the video")
       setIsGenerating(false)
     }
     // Don't set isGenerating to false here - it will be set to false when polling completes
   }
 
-  const router = useRouter();
+  const router = useRouter()
 
   const handleBack = () => {
-    router.push('/avatars');
-  };
+    router.push("/avatars")
+  }
   const handleCreateImage = () => console.log("Create image clicked")
 
   // Check if we can navigate to previous/next pages
@@ -626,29 +630,23 @@ export default function ImageToVideoPage() {
           {/* Main preview image */}
           <div className="w-[700px] h-[1000px] relative overflow-hidden bg-gray-100 flex items-center justify-center rounded-xl">
             {selectedImage ? (
-                <img
-                src={selectedImage.url || "/placeholder.svg"}
-                alt="Preview"
-                className="w-full h-full object-cover"
-                />
+              <img src={selectedImage.url || "/placeholder.svg"} alt="Preview" className="w-full h-full object-cover" />
             ) : (
-                <div className="w-full h-full flex items-center justify-center text-gray-400">
-                No image selected
-                </div>
+              <div className="w-full h-full flex items-center justify-center text-gray-400">No image selected</div>
             )}
 
             {/* Overlay prompt */}
             <div className="absolute bottom-0 left-0 right-0 bg-black/50 text-white p-2">
-                <div className="text-xs text-gray-300">Image Prompt</div>
-                <p className="text-sm">{selectedImage?.prompt || "No prompt available"}</p>
+              <div className="text-xs text-gray-300">Image Prompt</div>
+              <p className="text-sm">{selectedImage?.prompt || "No prompt available"}</p>
             </div>
             <button
-            className="absolute top-2 right-2 bg-gray-700 hover:bg-gray-600 rounded-full w-10 h-10 flex items-center justify-center"
-            onClick={handleDelete}
+              className="absolute top-2 right-2 bg-gray-700 hover:bg-gray-600 rounded-full w-10 h-10 flex items-center justify-center"
+              onClick={handleDelete}
             >
-            <Trash2 className="text-white w-5 h-5" />
+              <Trash2 className="text-white w-5 h-5" />
             </button>
-            </div>
+          </div>
 
           {/* Thumbnails sidebar - styled exactly like the reference */}
           <div className="w-80 flex flex-col items-center py-2 px-1 overflow-y-auto max-h-screen bg-gray-50">

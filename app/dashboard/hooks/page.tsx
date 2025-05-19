@@ -3,7 +3,7 @@
 import type React from "react"
 
 import { useState, useEffect } from "react"
-import { Plus, Zap, Pencil, Trash } from "lucide-react"
+import { Plus, Zap, Pencil, Trash, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -39,6 +39,7 @@ export default function HooksManager() {
   const [isLoadingHooks, setIsLoadingHooks] = useState(false)
   const [isAllSelected, setIsAllSelected] = useState(false)
   const [isDeletingHooks, setIsDeletingHooks] = useState(false)
+  const [isGenerating, setIsGenerating] = useState(false);
 
   // Get JWT token and user from localStorage
   // Using useEffect to avoid hydration errors with localStorage
@@ -267,6 +268,29 @@ export default function HooksManager() {
     }
   }
 
+  const generateHooks = async () => {
+    setIsGenerating(true); 
+    try {
+        await fetch(`${baseUrl}/generate-hooks/`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${jwtToken}`,
+          },
+          body: JSON.stringify({
+            email: user?.user?.email,
+            product_id: selectedProductId
+          }),
+        })
+
+      fetchProductHooks(selectedProductId)
+    } catch (error) {
+      console.error("Error generating hooks:", error)
+      alert("Failed to generate one or more hooks")
+    }finally {
+      setIsGenerating(false); 
+    }
+  }
+
   const hasSelectedHooks = hooks.some((hook) => hook.selected)
 
   return (
@@ -318,10 +342,20 @@ export default function HooksManager() {
           <Button variant="outline" size="sm" onClick={toggleSelectAll}>
             {isAllSelected ? "Deselect all" : "Select all"}
           </Button>
-          <Button size="sm" className="gap-2 bg-zinc-800">
-            <Zap className="h-4 w-4" />
-            Generate New Hooks
+          <Button size="sm" className="gap-2 bg-zinc-800" onClick={generateHooks} disabled={isGenerating}>
+            {isGenerating ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Generating...
+              </>
+            ) : (
+              <>
+                <Zap className="h-4 w-4" />
+                Generate New Hooks
+              </>
+            )}
           </Button>
+
         </div>
       </div>
 

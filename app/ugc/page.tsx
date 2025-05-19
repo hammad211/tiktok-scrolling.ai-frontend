@@ -918,7 +918,18 @@ export default function UGCAdCreator() {
                   }
 
                   if (!res.ok) {
-                    throw new Error("Failed to create video")
+                    const errorData = await res.json()
+
+                    // Remove the generating video since it failed
+                    setGeneratingVideos((prev) => {
+                      const updated = prev.filter((video) => video.id !== tempId)
+                      updateLocalStorage(updated)
+                      return updated
+                    })
+
+                    // Set error message
+                    setError(errorData.error || "Failed to create video. Please try again.")
+                    return
                   }
 
                   const data = await res.json()
