@@ -2,12 +2,23 @@
 
 import type React from "react"
 import { useState, useEffect, useRef } from "react"
-import { Upload, HelpCircle, ArrowUpRight, Loader2 } from "lucide-react"
+import { Upload, HelpCircle, ArrowUpRight, Loader2, Plus, Pencil, Trash } from "lucide-react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
 
-type Section = "demos" | "uploaded-videos" | "connected-accounts" | "team-members"
+type Section = "demos" | "uploaded-videos" | "connected-accounts" | "team-members" | "products"
 interface Video {
   id: string
   url: string
+}
+
+interface Product {
+  id: number
+  name: string
+  description: string
 }
 
 interface UploadingVideo {
@@ -18,11 +29,175 @@ interface UploadingVideo {
 
 export default function ProductDemosPage() {
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
-  const [activeSection, setActiveSection] = useState<Section>("demos")
+  const [activeSection, setActiveSection] = useState<Section>("products") // Set products as default active section
   const [dragActive, setDragActive] = useState(false)
   const [demos, setVideos] = useState<Video[]>([])
   const [uploadingVideos, setUploadingVideos] = useState<UploadingVideo[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Products state
+  const [products, setProducts] = useState<Product[]>([])
+  const [isLoading, setIsLoading] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
+  const [name, setName] = useState("")
+  const [description, setDescription] = useState("")
+  const [currentProduct, setCurrentProduct] = useState<Product | null>(null)
+  const [jwtToken, setJwtToken] = useState("")
+  const [user, setUser] = useState<any>(null)
+
+  // Get JWT token and user from localStorage
+  useEffect(() => {
+    setJwtToken(localStorage.getItem("jwtToken") || "")
+    setUser(JSON.parse(localStorage.getItem("user") || "{}"))
+  }, [])
+
+  // Fetch products when component mounts
+  useEffect(() => {
+    if (jwtToken && user?.user?.email) {
+      fetchUserProducts()
+    }
+  }, [jwtToken, user])
+
+  const fetchUserProducts = async () => {
+    setIsLoading(true)
+    try {
+      const response = await fetch(`${baseUrl}/products/user/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: user?.user?.email,
+        }),
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setProducts(data.products)
+      } else {
+        const data = await response.json()
+        console.error("Failed to fetch products:", data.error)
+      }
+    } catch (error) {
+      console.error("Error fetching products:", error)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleAddProduct = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (!name || !description) return
+
+    setIsLoading(true)
+
+    try {
+      const response = await fetch(`${baseUrl}/products/create/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: user?.user?.email,
+          name: name,
+          description: description,
+        }),
+      })
+
+      if (response.ok) {
+        // Refresh the products list
+        fetchUserProducts()
+        setName("")
+        setDescription("")
+        setOpen(false)
+      } else {
+        const data = await response.json()
+        alert(data.error || "Failed to create product")
+        console.error("Failed to create product:", data.error)
+      }
+    } catch (error) {
+      console.error("Error creating product:", error)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleEditProduct = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (!currentProduct || !name || !description) return
+
+    setIsLoading(true)
+
+    try {
+      const response = await fetch(`${baseUrl}/products/edit/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: user?.user?.email,
+          product_id: currentProduct.id,
+          name: name,
+          description: description,
+        }),
+      })
+
+      if (response.ok) {
+        // Update the product in the local state
+        setProducts(products.map((p) => (p.id === currentProduct.id ? { ...p, name, description } : p)))
+        setEditOpen(false)
+        setCurrentProduct(null)
+      } else {
+        const data = await response.json()
+        alert(data.error || "Failed to update product")
+        console.error("Failed to update product:", data.error)
+      }
+    } catch (error) {
+      console.error("Error updating product:", error)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleDeleteProduct = async (productId: number) => {
+    if (!confirm("Are you sure you want to delete this product?")) return
+
+    try {
+      const response = await fetch(`${baseUrl}/products/delete/${productId}/`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: user?.user?.email
+        }),
+      })
+
+      if (response.ok) {
+        // Remove the product from the local state
+        setProducts(products.filter((product) => product.id !== productId))
+      } else {
+        const data = await response.json()
+        alert(data.error || "Failed to delete product")
+      }
+    } catch (error) {
+      console.error("Error deleting product:", error)
+      alert("An error occurred while deleting the product")
+    }
+  }
+
+  const openEditModal = (product: Product) => {
+    setCurrentProduct(product)
+    setName(product.name)
+    setDescription(product.description)
+    setEditOpen(true)
+  }
 
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault()
@@ -57,8 +232,10 @@ export default function ProductDemosPage() {
   }
 
   useEffect(() => {
-    getData("get-all-demos-by-id", "demos")
-  }, [])
+    if (activeSection === "demos") {
+      getData("get-all-demos-by-id", "demos")
+    }
+  }, [activeSection])
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
@@ -149,8 +326,17 @@ export default function ProductDemosPage() {
     <div className="flex h-screen bg-[#f5f5f0] w-full">
       {/* Sidebar */}
       <div className="w-60 min-w-60 border-r border-gray-300 bg-[#f5f5f0] p-4">
-        <h2 className="mb-4 font-medium text-gray-800">Products</h2>
         <nav className="space-y-2">
+          <button
+            onClick={() => setActiveSection("products")}
+            className={`pl-1 block w-full text-left py-2 rounded-[8px] ${
+              activeSection === "products"
+                ? "font-medium text-gray-900 border border-gray-300 bg-white"
+                : "text-gray-700 hover:text-gray-900 hover:bg-gray-200"
+            }`}
+          >
+            Products
+          </button>
           <button
             onClick={() => setActiveSection("demos")}
             className={`pl-1 block w-full text-left py-2 rounded-[8px] ${
@@ -270,6 +456,151 @@ export default function ProductDemosPage() {
               ))}
             </div>
           </>
+        )}
+
+        {activeSection === "products" && (
+          <div className="h-full">
+            <div className="flex items-center mb-6">
+              <h1 className="text-2xl font-bold text-gray-900">Products</h1>
+              <HelpCircle className="ml-2 h-5 w-5 text-gray-400" />
+            </div>
+
+            {isLoading ? (
+              <div className="flex justify-center items-center py-10">
+                <Loader2 className="h-8 w-8 text-gray-500 animate-spin" />
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {products.map((product) => (
+                  <div
+                    key={product.id}
+                    className="bg-white rounded-lg border border-gray-200 p-4 flex justify-between items-center"
+                  >
+                    <div>
+                      <h3 className="font-medium text-gray-900">{product.name}</h3>
+                      <p className="text-gray-500 text-sm mt-1">{product.description}</p>
+                    </div>
+                    <div className="flex space-x-2">
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEditModal(product)}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-red-500 hover:text-red-600"
+                        onClick={() => handleDeleteProduct(product.id)}
+                      >
+                        <Trash className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+
+                <button
+                  className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-3 px-4 rounded-lg flex items-center justify-center gap-2 transition-colors"
+                  onClick={() => setOpen(true)}
+                >
+                  <Plus className="h-4 w-4" />
+                  Add new product
+                </button>
+              </div>
+            )}
+
+            {/* Add Product Modal */}
+            <Dialog open={open} onOpenChange={setOpen}>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Add new product</DialogTitle>
+                </DialogHeader>
+                <form onSubmit={handleAddProduct} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Name</Label>
+                    <Input
+                      id="name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Product name"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="description">What it does</Label>
+                    <Textarea
+                      id="description"
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Product X helps Y solve Z by doing..."
+                      className="min-h-[100px]"
+                      required
+                    />
+                    <p className="text-sm text-muted-foreground">
+                      This information is used as context for generating hooks. The more, the better.
+                    </p>
+                  </div>
+                  <div className="flex justify-end gap-2 mt-4">
+                    <DialogClose asChild>
+                      <Button type="button" variant="secondary">
+                        Cancel
+                      </Button>
+                    </DialogClose>
+                    <Button type="submit" disabled={isLoading}>
+                      {isLoading ? "Adding..." : "Add product"}
+                    </Button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
+
+            {/* Edit Product Modal */}
+            <Dialog open={editOpen} onOpenChange={setEditOpen}>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Edit Product</DialogTitle>
+                </DialogHeader>
+                <form onSubmit={handleEditProduct} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-name">Name</Label>
+                    <Input
+                      id="edit-name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Product name"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-description">What it does</Label>
+                    <Textarea
+                      id="edit-description"
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Product X helps Y solve Z by doing..."
+                      className="min-h-[100px]"
+                      required
+                    />
+                    <p className="text-sm text-muted-foreground">
+                      This information is used as context for generating hooks. The more, the better.
+                    </p>
+                  </div>
+                  <div className="flex justify-end gap-2 mt-4">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setEditOpen(false)
+                        setCurrentProduct(null)
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="submit" disabled={isLoading}>
+                      {isLoading ? "Saving..." : "Save Changes"}
+                    </Button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
         )}
 
         {activeSection === "uploaded-videos" && (

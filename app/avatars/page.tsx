@@ -1,10 +1,12 @@
-"use client";
+"use client"
 
-import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { ArrowRight, HelpCircle, Star } from "lucide-react";
-import Image from "next/image";
-import { Textarea } from "@/components/ui/textarea";
+import type React from "react"
+
+import { useEffect, useRef, useState } from "react"
+import { Button } from "@/components/ui/button"
+import { ArrowRight, HelpCircle, Star } from "lucide-react"
+import Image from "next/image"
+import { Textarea } from "@/components/ui/textarea"
 import { useRouter } from "next/navigation"
 
 const examplePlaceholders = [
@@ -12,27 +14,27 @@ const examplePlaceholders = [
   "e.g. Man walking dog in park",
   "e.g. Child playing with kite",
   "e.g. Person riding a bike on beach",
-];
+]
 
-interface Image {
-  id: string;
-  url: string;
+interface DashboardImage {
+  id: string
+  url: string
 }
 
 interface Video {
-  id: string;
-  url: string;
+  id: string
+  url: string
 }
 
 export default function DashboardPage() {
   const router = useRouter()
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const [placeholder, setPlaceholder] = useState("");
-  const [index, setIndex] = useState(0);
-  const [charIndex, setCharIndex] = useState(0);
-  const [images, setImages] = useState<Image[]>([]);
-  const [videos, setVideos] = useState<Video[]>([]);
-  const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const [placeholder, setPlaceholder] = useState("")
+  const [index, setIndex] = useState(0)
+  const [charIndex, setCharIndex] = useState(0)
+  const [images, setImages] = useState<DashboardImage[]>([])
+  const [videos, setVideos] = useState<Video[]>([])
+  const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
   const fileInputRef = useRef<HTMLInputElement>(null)
   const handleImageSelect = (imageId: string) => {
     if (imageId && imageId !== "loading") {
@@ -44,31 +46,31 @@ export default function DashboardPage() {
   const getData = async (endpoint: string, method: "images" | "videos") => {
     try {
       localStorage.removeItem("selectedImageId")
-      const user = JSON.parse(localStorage.getItem("user") || "{}");
-      const jwtToken = localStorage.getItem("jwtToken") || "{}";
+      const user = JSON.parse(localStorage.getItem("user") || "{}")
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
       const res = await fetch(`${baseUrl}/${endpoint}/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" , "Authorization": `Bearer ${jwtToken}`},
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwtToken}` },
         body: JSON.stringify({ email: user?.user?.email, latest: true }),
-      });
+      })
 
-      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-      const data = await res.json();
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+      const data = await res.json()
 
       if (method === "images") {
-        setImages(data.images || []);
+        setImages(data.images || [])
       } else if (method === "videos") {
-        setVideos(data.videos || []);
+        setVideos(data.videos || [])
       }
     } catch (err) {
-      console.error(`Error fetching ${method}`, err);
+      console.error(`Error fetching ${method}`, err)
     }
-  };
+  }
 
   useEffect(() => {
-    getData("get-all-videos", "videos");
-    getData("get-all-images", "images");
-  }, []);
+    getData("get-all-videos", "videos")
+    getData("get-all-images", "images")
+  }, [])
 
   const handleFileUpload = async (file: File) => {
     try {
@@ -96,13 +98,13 @@ export default function DashboardPage() {
         body: formData,
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${jwtToken}`
+          Authorization: `Bearer ${jwtToken}`,
         },
       })
 
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
       setTimeout(() => {
-        getData("get-all-images", "images");
+        getData("get-all-images", "images")
       }, 1)
       // Refresh images to show the newly uploaded one
       // getData("get-all-images", "images");
@@ -127,13 +129,13 @@ export default function DashboardPage() {
   }
 
   const handleGenerate = async () => {
-    const user = JSON.parse(localStorage.getItem("user") || "{}");
-    const email = user.user?.email;
-    const prompt = textareaRef.current?.value.trim();
+    const user = JSON.parse(localStorage.getItem("user") || "{}")
+    const email = user.user?.email
+    const prompt = textareaRef.current?.value.trim()
 
     if (!email || !prompt) {
-      alert("Missing email or prompt.");
-      return;
+      alert("Missing email or prompt.")
+      return
     }
 
     const payload = {
@@ -141,26 +143,40 @@ export default function DashboardPage() {
       prompt,
       style: "realistic",
       aspect_ratio: "1:1",
-    };
+    }
 
-    const loadingId = `loading-${Date.now()}`;
-    setImages((prev) => [{ id: loadingId, url: "loading" }, ...prev.slice(0, -1)]);
+    // Add loading placeholder immediately
+    const loadingId = `loading-${Date.now()}`
+    setImages((prev) => [{ id: loadingId, url: "loading" }, ...prev])
 
     try {
-      const jwtToken = localStorage.getItem("jwtToken") || "{}";
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
       const res = await fetch(`${baseUrl}/api/generate-image/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" , "Authorization": `Bearer ${jwtToken}`},
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwtToken}` },
         body: JSON.stringify(payload),
-      });
+      })
 
-      await res.json();
-      getData("get-all-images", "images");
+      const data = await res.json()
+
+      if (!res.ok) {
+        // Remove the loading placeholder if there's an error
+        setImages((prev) => prev.filter((img) => img.id !== loadingId))
+        // Show the error message from the API
+        alert(data.error || "Failed to generate image")
+        return
+      }
+
+      // Fetch the updated images
+      getData("get-all-images", "images")
     } catch (error) {
-      console.error("Error generating image:", error);
-      setImages((prev) => prev.filter((img) => img.id !== loadingId));
+      console.error("Error generating image:", error)
+      // Remove the loading placeholder if there's an error
+      setImages((prev) => prev.filter((img) => img.id !== loadingId))
+      // Show a generic error message
+      alert("An error occurred while generating the image")
     }
-  };
+  }
 
   const handleUploadClick = () => {
     if (fileInputRef.current) {
@@ -169,22 +185,22 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
-    const currentText = examplePlaceholders[index];
+    const currentText = examplePlaceholders[index]
     if (charIndex < currentText.length) {
       const timeout = setTimeout(() => {
-        setPlaceholder((prev) => prev + currentText[charIndex]);
-        setCharIndex((prev) => prev + 1);
-      }, 60);
-      return () => clearTimeout(timeout);
+        setPlaceholder((prev) => prev + currentText[charIndex])
+        setCharIndex((prev) => prev + 1)
+      }, 60)
+      return () => clearTimeout(timeout)
     } else {
       const timeout = setTimeout(() => {
-        setPlaceholder("");
-        setCharIndex(0);
-        setIndex((prev) => (prev + 1) % examplePlaceholders.length);
-      }, 2000);
-      return () => clearTimeout(timeout);
+        setPlaceholder("")
+        setCharIndex(0)
+        setIndex((prev) => (prev + 1) % examplePlaceholders.length)
+      }, 2000)
+      return () => clearTimeout(timeout)
     }
-  }, [charIndex, index]);
+  }, [charIndex, index])
 
   return (
     <div className="flex min-h-screen flex-1 flex-col bg-white p-6">
@@ -250,7 +266,7 @@ export default function DashboardPage() {
                 ) : (
                   <>
                     <Image
-                      src={url}
+                      src={url || "/placeholder.svg"}
                       alt={`Recent photo ${id}`}
                       width={80}
                       height={80}
@@ -262,7 +278,6 @@ export default function DashboardPage() {
               </div>
             ))}
           </div>
-
         </div>
       </div>
 
@@ -276,14 +291,10 @@ export default function DashboardPage() {
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
         {videos.map(({ id, url }) => (
           <div key={id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
-            <video
-              src={url}
-              controls
-              className="w-full h-full object-cover"
-            />
+            <video src={url} controls className="w-full h-full object-cover" />
           </div>
         ))}
       </div>
     </div>
-  );
+  )
 }

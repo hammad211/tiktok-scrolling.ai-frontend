@@ -1,11 +1,12 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { ChevronLeft, ChevronRight, Plus, X, AlertCircle, Trash2 } from "lucide-react"
+import { ChevronLeft, ChevronRight, Plus, X, AlertCircle, Trash2, ChevronDown } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 
@@ -14,11 +15,20 @@ interface Video {
   url: string
 }
 
+interface Product {
+  id: number
+  name: string
+  description: string
+}
+
+interface Hook {
+  id: number
+  text: string
+}
+
 export default function UGCAdCreator() {
   const router = useRouter()
-  const [hookText, setHookText] = useState(
-    "Imagine seeing what was trending a year ago, and what people are still advertising today?",
-  )
+  const [hookText, setHookText] = useState("")
   const handleClick = () => {
     router.push("/dashboard/settings")
   }
@@ -37,22 +47,123 @@ export default function UGCAdCreator() {
   >([])
   const [error, setError] = useState<string | null>(null)
 
-  // Sample 10 hooks
-  const hooks = [
-    "Imagine seeing what was trending a year ago, and what people are still advertising today?",
-    "What if you could predict next year's hottest trends?",
-    "Discover the secret behind successful ad campaigns.",
-    "How did some of the biggest brands capture the audience's attention last year?",
-    "Ever wondered what ads made the biggest impact in 2023?",
-    "Learn from past campaigns that changed the game forever.",
-    "Get ahead of the curve with insights from last year's top ads.",
-    "What made last year's ads so memorable? Let's find out.",
-    "Unlock the power of old trends to create fresh ad strategies.",
-    "The past holds the key to creating tomorrow's most powerful ads.",
-  ]
+  // New state for products and hooks
+  const [products, setProducts] = useState<Product[]>([])
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  const [hooks, setHooks] = useState<Hook[]>([])
+  const [isLoadingProducts, setIsLoadingProducts] = useState(false)
+  const [isLoadingHooks, setIsLoadingHooks] = useState(false)
+  const [dropdownOpen, setDropdownOpen] = useState(false)
 
-  // Generate placeholder avatars (6 rows of 7 avatars)
-  // const avatars = Array.from({ length: 40 }, (_, i) => `/placeholder.svg?height=20&width=20`)
+  // Get JWT token and user from localStorage
+  const getAuthDetails = () => {
+    const jwtToken = localStorage.getItem("jwtToken") || "{}"
+    const user = JSON.parse(localStorage.getItem("user") || "{}")
+    return { jwtToken, user }
+  }
+
+  // Fetch user products
+  const fetchUserProducts = async () => {
+    setIsLoadingProducts(true)
+    try {
+      const { jwtToken, user } = getAuthDetails()
+
+      const response = await fetch(`${baseUrl}/products/user/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: user?.user?.email,
+        }),
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setProducts(data.products)
+
+        // Set the first product as selected if available
+        if (data.products.length > 0) {
+          setSelectedProduct(data.products[0])
+          fetchProductHooks(data.products[0].id.toString())
+        }
+      } else {
+        const data = await response.json()
+        console.error("Failed to fetch products:", data.error)
+      }
+    } catch (error) {
+      console.error("Error fetching products:", error)
+    } finally {
+      setIsLoadingProducts(false)
+    }
+  }
+
+  // Fetch hooks for selected product
+  const fetchProductHooks = async (productId: string) => {
+    setIsLoadingHooks(true)
+    try {
+      const { jwtToken, user } = getAuthDetails()
+
+      const response = await fetch(`${baseUrl}/products/hooks/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: user?.user?.email,
+          product_id: productId,
+        }),
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        const fetchedHooks = data.hooks || []
+        setHooks(fetchedHooks)
+
+        // Reset hook index
+        setCurrentHookIndex(0)
+
+        // If hooks are available, set the first hook text, otherwise clear the hook text
+        if (fetchedHooks.length > 0) {
+          setHookText(fetchedHooks[0].text)
+        } else {
+          setHookText("") // Clear the hook text when no hooks are available
+        }
+      } else {
+        const data = await response.json()
+        console.error("Failed to fetch hooks:", data.error)
+        setHooks([])
+        setHookText("") // Clear the hook text on error
+      }
+    } catch (error) {
+      console.error("Error fetching hooks:", error)
+      setHooks([])
+      setHookText("") // Clear the hook text on error
+    } finally {
+      setIsLoadingHooks(false)
+    }
+  }
+
+  // Fetch products on component mount
+  useEffect(() => {
+    fetchUserProducts()
+  }, [baseUrl])
+
+  // Sample 10 hooks
+  // const sampleHooks = [
+  //   "Imagine seeing what was trending a year ago, and what people are still advertising today?",
+  //   "What if you could predict next year's hottest trends?",
+  //   "Discover the secret behind successful ad campaigns.",
+  //   "How did some of the biggest brands capture the audience's attention last year?",
+  //   "Ever wondered what ads made the biggest impact in 2023?",
+  //   "Learn from past campaigns that changed the game forever.",
+  //   "Get ahead of the curve with insights from last year's top ads.",
+  //   "What made last year's ads so memorable? Let's find out.",
+  //   "Unlock the power of old trends to create fresh ad strategies.",
+  //   "The past holds the key to creating tomorrow's most powerful ads.",
+  // ]
 
   // Fetch demos when component mounts
   useEffect(() => {
@@ -312,17 +423,22 @@ export default function UGCAdCreator() {
 
   // Handle click to navigate to the next hook
   const goToNextHook = () => {
-    setCurrentHookIndex((prevIndex) => (prevIndex + 1) % hooks.length)
+    if (hooks.length > 0) {
+      const nextIndex = (currentHookIndex + 1) % hooks.length
+      setCurrentHookIndex(nextIndex)
+      setHookText(hooks[nextIndex].text)
+    }
+    // Remove the fallback to sample hooks
   }
 
   const goToPreviousHook = () => {
-    setCurrentHookIndex((prevIndex) => (prevIndex - 1 + hooks.length) % hooks.length)
+    if (hooks.length > 0) {
+      const prevIndex = (currentHookIndex - 1 + hooks.length) % hooks.length
+      setCurrentHookIndex(prevIndex)
+      setHookText(hooks[prevIndex].text)
+    }
+    // Remove the fallback to sample hooks
   }
-
-  // Update the hook text when the index changes
-  useEffect(() => {
-    setHookText(hooks[currentHookIndex])
-  }, [currentHookIndex])
 
   // Add this useEffect to persist generating videos state
   useEffect(() => {
@@ -402,6 +518,13 @@ export default function UGCAdCreator() {
     }
   }
 
+  // Handle product selection
+  const handleProductSelect = (product: Product) => {
+    setSelectedProduct(product)
+    fetchProductHooks(product.id.toString())
+    setDropdownOpen(false)
+  }
+
   return (
     <div className="w-full p-4">
       <h1 className="text-2xl font-semibold text-gray-800 mb-4">Create UGC ads</h1>
@@ -420,7 +543,47 @@ export default function UGCAdCreator() {
             <div className="space-y-2">
               <div className="flex items-center">
                 <span className="font-medium text-gray-800">1. Hook</span>
-                <span className="ml-auto text-gray-500 text-sm">{currentHookIndex + 1}/10</span>
+
+                {/* Product dropdown */}
+                <div className="ml-2">
+                  <Popover open={dropdownOpen} onOpenChange={setDropdownOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="h-8 px-3 text-sm flex items-center gap-1"
+                        disabled={isLoadingProducts}
+                      >
+                        {isLoadingProducts ? (
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-gray-500 border-t-transparent"></div>
+                        ) : selectedProduct ? (
+                          selectedProduct.name
+                        ) : (
+                          "Select product"
+                        )}
+                        <ChevronDown className="h-4 w-4 ml-1" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[200px] p-0">
+                      <div className="max-h-[300px] overflow-y-auto">
+                        {products.map((product) => (
+                          <button
+                            key={product.id}
+                            className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 ${
+                              selectedProduct?.id === product.id ? "bg-blue-50 text-blue-600 font-medium" : ""
+                            }`}
+                            onClick={() => handleProductSelect(product)}
+                          >
+                            {product.name}
+                          </button>
+                        ))}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+
+                <span className="ml-auto text-gray-500 text-sm">
+                  {hooks.length > 0 ? `${currentHookIndex + 1}/${hooks.length}` : "0/0"}
+                </span>
               </div>
 
               <div className="relative bg-white rounded-full p-6 shadow-sm">
@@ -755,7 +918,18 @@ export default function UGCAdCreator() {
                   }
 
                   if (!res.ok) {
-                    throw new Error("Failed to create video")
+                    const errorData = await res.json()
+
+                    // Remove the generating video since it failed
+                    setGeneratingVideos((prev) => {
+                      const updated = prev.filter((video) => video.id !== tempId)
+                      updateLocalStorage(updated)
+                      return updated
+                    })
+
+                    // Set error message
+                    setError(errorData.error || "Failed to create video. Please try again.")
+                    return
                   }
 
                   const data = await res.json()
