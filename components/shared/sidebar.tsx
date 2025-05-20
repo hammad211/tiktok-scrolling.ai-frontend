@@ -101,7 +101,7 @@ const Sidebar: React.FC = () => {
             /> */}
             <NavItem
               id="campaigns"
-              href="#campaigns"
+              href="/dashboard/campaigns"
               icon={<Zap size={18} />}
               label="Campaigns"
               isActive={activeItem === "campaigns"}
