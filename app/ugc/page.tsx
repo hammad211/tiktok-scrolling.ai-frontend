@@ -1,10 +1,11 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Plus, X, AlertCircle, Trash2 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 
@@ -32,8 +33,9 @@ export default function UGCAdCreator() {
   const [avatars, setAvatars] = useState([])
   const [avatarsuploads, setAvatarsUploads] = useState([])
   const [generatingVideos, setGeneratingVideos] = useState<
-    { id: string; status: "generating" | "completed"; url?: string }[]
+    { id: string; status: "generating" | "pending" | "completed"; url?: string; task_id?: string }[]
   >([])
+  const [error, setError] = useState<string | null>(null)
 
   // Sample 10 hooks
   const hooks = [
@@ -110,10 +112,123 @@ export default function UGCAdCreator() {
       if (method === "videos") {
         setDemoVideos(data.videos || [])
         // Clear the generatingVideos array since they should now be in demovideos
-        setGeneratingVideos((prev) => prev.filter((video) => video.status === "generating"))
+        setGeneratingVideos((prev) =>
+          prev.filter((video) => video.status === "generating" || video.status === "pending"),
+        )
       }
     } catch (err) {
       console.error(`Error fetching ${method}`, err)
+    }
+  }
+
+  // Function to check if there's already a video in PENDING state
+  const hasPendingVideo = () => {
+    return generatingVideos.some((video) => video.status === "pending" || video.status === "generating")
+  }
+
+  // Function to update localStorage with current generating videos
+  const updateLocalStorage = (videos) => {
+    // Only store videos that are still in progress (generating or pending)
+    const videosToStore = videos.filter((video) => video.status === "generating" || video.status === "pending")
+
+    if (videosToStore.length > 0) {
+      localStorage.setItem("generatingVideos", JSON.stringify(videosToStore))
+      console.log("Updated localStorage with videos:", videosToStore)
+    } else {
+      localStorage.removeItem("generatingVideos")
+      console.log("Removed generatingVideos from localStorage")
+    }
+  }
+
+  const pollVideoStatus = async (taskId, tempId) => {
+    try {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+
+      // Create a polling interval
+      const intervalId = setInterval(async () => {
+        const statusRes = await fetch(`${baseUrl}/check-ad-video-status/${taskId}/`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${jwtToken}`,
+          },
+        })
+
+        if (!statusRes.ok) {
+          throw new Error("Failed to check video status")
+        }
+
+        const statusData = await statusRes.json()
+        console.log("Video status:", statusData)
+
+        if (statusData.status === "SUCCEEDED") {
+          // Clear the interval once we have a success
+          clearInterval(intervalId)
+
+          // Update the generating video with completed status and URL
+          setGeneratingVideos((prev) => {
+            // Find the video we're updating
+            const videoToUpdate = prev.find((v) => v.id === tempId)
+
+            if (!videoToUpdate) {
+              console.log("Video not found in state:", tempId)
+              return prev
+            }
+
+            console.log("Updating video status to completed:", tempId)
+
+            // Create new array with the updated video
+            const updated = prev.map((video) =>
+              video.id === tempId
+                ? { ...video, status: "completed", url: statusData.video_url, task_id: undefined }
+                : video,
+            )
+
+            // Update localStorage immediately
+            updateLocalStorage(updated)
+
+            return updated
+          })
+        } else if (statusData.status === "PENDING") {
+          // Update status to pending
+          setGeneratingVideos((prev) => {
+            const updated = prev.map((video) => (video.id === tempId ? { ...video, status: "pending" } : video))
+
+            // Update localStorage
+            updateLocalStorage(updated)
+
+            return updated
+          })
+        } else if (statusData.status === "FAILED") {
+          // Clear the interval if the task failed
+          clearInterval(intervalId)
+
+          // Remove the generating video
+          setGeneratingVideos((prev) => {
+            const updated = prev.filter((video) => video.id !== tempId)
+
+            // Update localStorage
+            updateLocalStorage(updated)
+
+            return updated
+          })
+
+          console.error("Video generation failed")
+        }
+      }, 10000) // Poll every 10 seconds
+
+      // Store the interval ID to clear it if the component unmounts
+      return () => clearInterval(intervalId)
+    } catch (error) {
+      console.error("Error polling video status:", error)
+      // Remove the generating video on error
+      setGeneratingVideos((prev) => {
+        const updated = prev.filter((video) => video.id !== tempId)
+
+        // Update localStorage
+        updateLocalStorage(updated)
+
+        return updated
+      })
     }
   }
 
@@ -209,9 +324,94 @@ export default function UGCAdCreator() {
     setHookText(hooks[currentHookIndex])
   }, [currentHookIndex])
 
+  // Add this useEffect to persist generating videos state
+  useEffect(() => {
+    // Check if there are any videos in "generating" or "pending" status when the component mounts
+    const storedGeneratingVideos = localStorage.getItem("generatingVideos")
+    console.log("Initial localStorage:", storedGeneratingVideos)
+
+    if (storedGeneratingVideos) {
+      try {
+        const parsedVideos = JSON.parse(storedGeneratingVideos)
+        console.log("Parsed videos from localStorage:", parsedVideos)
+
+        // Filter out any videos that are completed
+        const activeGeneratingVideos = parsedVideos.filter(
+          (video) => video.status === "generating" || video.status === "pending",
+        )
+
+        if (activeGeneratingVideos.length > 0) {
+          console.log("Restoring active videos:", activeGeneratingVideos)
+          setGeneratingVideos(activeGeneratingVideos)
+
+          // Resume polling for each video
+          activeGeneratingVideos.forEach((video) => {
+            if (video.task_id) {
+              console.log("Resuming polling for task:", video.task_id)
+              pollVideoStatus(video.task_id, video.id)
+            }
+          })
+        } else {
+          // If no active videos, clear localStorage
+          localStorage.removeItem("generatingVideos")
+        }
+      } catch (error) {
+        console.error("Error parsing stored videos:", error)
+        localStorage.removeItem("generatingVideos")
+      }
+    }
+  }, [])
+
+  // Auto-dismiss error after 5 seconds
+  useEffect(() => {
+    if (error) {
+      const timer = setTimeout(() => {
+        setError(null)
+      }, 5000)
+
+      return () => clearTimeout(timer)
+    }
+  }, [error])
+
+  // Debug useEffect to log state changes
+  useEffect(() => {
+    console.log("Current generatingVideos state:", generatingVideos)
+  }, [generatingVideos])
+
+  const deleteVideo = async (videoId) => {
+    try {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+
+      const res = await fetch(`${baseUrl}/gallery/delete/${videoId}/`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+      })
+
+      if (!res.ok) {
+        throw new Error("Failed to delete video")
+      }
+
+      // Refresh videos after deletion
+      getData("get-all-demos-by-id", "videos")
+    } catch (error) {
+      console.error("Error deleting video:", error)
+      setError("Failed to delete video. Please try again.")
+    }
+  }
+
   return (
     <div className="w-full p-4">
       <h1 className="text-2xl font-semibold text-gray-800 mb-4">Create UGC ads</h1>
+
+      {error && (
+        <Alert variant="destructive" className="mb-4">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
       <Card className="bg-gray-50 border-gray-200">
         <CardContent className="p-6 flex flex-col lg:flex-row gap-6">
@@ -495,23 +695,35 @@ export default function UGCAdCreator() {
             </div>
             <Button
               className="bg-orange-500 hover:bg-orange-600 text-white py-2 rounded-md w-full"
+              disabled={hasPendingVideo()}
               onClick={async () => {
+                // Check if there's already a video in PENDING state
+                if (hasPendingVideo()) {
+                  setError("There is already one video in generation. Try again later!")
+                  return
+                }
+
+                // Generate a temporary ID for tracking this video generation
+                const tempId = `temp-${Date.now()}`
                 try {
                   const jwtToken = localStorage.getItem("jwtToken") || "{}"
-                  // Get user from localStorage or your auth context
                   const user = JSON.parse(localStorage.getItem("user") || "{}")
 
-                  // Generate a temporary ID for tracking this video generation
-                  const tempId = `temp-${Date.now()}`
+                  // Add to generating videos with status "generating" initially
+                  setGeneratingVideos((prev) => {
+                    const updated = [
+                      ...prev,
+                      {
+                        id: tempId,
+                        status: "generating",
+                      },
+                    ]
 
-                  // Add to generating videos with status "generating"
-                  setGeneratingVideos((prev) => [
-                    ...prev,
-                    {
-                      id: tempId,
-                      status: "generating",
-                    },
-                  ])
+                    // Update localStorage
+                    updateLocalStorage(updated)
+
+                    return updated
+                  })
 
                   const res = await fetch(`${baseUrl}/create-video/`, {
                     method: "POST",
@@ -527,6 +739,21 @@ export default function UGCAdCreator() {
                     }),
                   })
 
+                  if (res.status === 429) {
+                    // Handle the 429 status code
+                    const errorData = await res.json()
+                    setError(errorData.error || "There is already one video in generation. Try again later!")
+
+                    // Remove the generating video since it failed
+                    setGeneratingVideos((prev) => {
+                      const updated = prev.filter((video) => video.id !== tempId)
+                      updateLocalStorage(updated)
+                      return updated
+                    })
+
+                    return
+                  }
+
                   if (!res.ok) {
                     throw new Error("Failed to create video")
                   }
@@ -534,33 +761,46 @@ export default function UGCAdCreator() {
                   const data = await res.json()
                   console.log("Video creation response:", data)
 
-                  // Update the generating video with completed status and URL
-                  if (data.video_url) {
-                    // Check if this URL already exists in demovideos to avoid duplicates
-                    const urlExists = demovideos.some((video) => video.url === data.video_url)
-
-                    if (!urlExists) {
-                      setGeneratingVideos((prev) =>
-                        prev.map((video) =>
-                          video.id === tempId ? { ...video, status: "completed", url: data.video_url } : video,
-                        ),
+                  // Start polling for video status
+                  if (data.task_id) {
+                    // Update the generating video with the task_id
+                    setGeneratingVideos((prev) => {
+                      const updated = prev.map((video) =>
+                        video.id === tempId ? { ...video, task_id: data.task_id } : video,
                       )
-                    } else {
-                      // If the URL already exists in demovideos, remove it from generatingVideos
-                      setGeneratingVideos((prev) => prev.filter((video) => video.id !== tempId))
-                    }
 
-                    // Refresh the videos list
-                    getData("get-all-demos-by-id", "videos")
+                      // Update localStorage
+                      updateLocalStorage(updated)
+
+                      return updated
+                    })
+
+                    pollVideoStatus(data.task_id, tempId)
                   }
                 } catch (error) {
                   console.error("Error creating video:", error)
-                  // Handle error state
+                  // Remove the generating video on error
+                  setGeneratingVideos((prev) => {
+                    const updated = prev.filter((video) => video.id !== tempId)
+
+                    // Update localStorage
+                    updateLocalStorage(updated)
+
+                    return updated
+                  })
+
+                  // Set error message
+                  setError("Failed to create video. Please try again later.")
                 }
               }}
             >
               Create
             </Button>
+            {hasPendingVideo() && (
+              <p className="text-sm text-orange-600 text-center">
+                Please wait for the current video to finish processing before creating a new one.
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -573,13 +813,38 @@ export default function UGCAdCreator() {
         {/* Videos being generated */}
         {generatingVideos.map((video) => (
           <div key={video.id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+            {video.status === "completed" && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation()
+                  deleteVideo(video.id)
+                }}
+                className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
+              >
+                <Trash2 className="h-4 w-4 text-white" />
+              </button>
+            )}
             {video.status === "generating" ? (
               <div className="w-full h-full flex flex-col items-center justify-center p-4">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mb-2"></div>
                 <p className="text-sm text-center text-gray-600">Generating video...</p>
               </div>
+            ) : video.status === "pending" ? (
+              <div className="w-full h-full flex flex-col items-center justify-center p-4">
+                <div className="animate-pulse rounded-full h-12 w-12 bg-orange-500 mb-2"></div>
+                <p className="text-sm text-center text-gray-600">Video processing...</p>
+              </div>
+            ) : video.status === "completed" && video.url ? (
+              <video
+                src={video.url}
+                controls
+                className="w-full h-full object-cover"
+                key={`video-${video.id}`} // Force re-render when URL changes
+              />
             ) : (
-              <video src={video.url} controls className="w-full h-full object-cover" />
+              <div className="w-full h-full flex items-center justify-center">
+                <p className="text-sm text-center text-gray-600">Unknown status: {video.status}</p>
+              </div>
             )}
           </div>
         ))}
@@ -587,6 +852,15 @@ export default function UGCAdCreator() {
         {/* Existing videos */}
         {demovideos.map(({ id, url }) => (
           <div key={id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                deleteVideo(id)
+              }}
+              className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
+            >
+              <Trash2 className="h-4 w-4 text-white" />
+            </button>
             <video src={url} controls className="w-full h-full object-cover" />
           </div>
         ))}

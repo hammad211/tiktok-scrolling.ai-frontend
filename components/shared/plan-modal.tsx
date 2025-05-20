@@ -104,7 +104,25 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
       alert("Upgrade failed. Please try again.");
     }
   };
-
+  const handleUpgradeSubscription = async (priceId: string) => {
+    try {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}";
+      const res = await fetch(`${baseUrl}/upgrade-subscription/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" , "Authorization": `Bearer ${jwtToken}`},
+        body: JSON.stringify({
+          price_id: priceId,
+          email: user?.user?.email,
+        }),
+      });
+      if (!res.ok) throw new Error("Subscription upgrade failed");
+      const data = await res.json();
+      window.location.href = '\dashboard';
+    } catch (error) {
+      console.error("Error during upgrade:", error);
+      alert("Upgrade failed. Please try again.");
+    }
+  };
   const handleCancelSubscription = async () => {
     try {
       const jwtToken = localStorage.getItem("jwtToken") || "{}";
@@ -207,7 +225,11 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
                               : "bg-[#ff5533]"
                           }`}
                         disabled={current}
-                        onClick={() => !current && handleUpgrade(plan.id)}
+                        onClick={() => {
+                          if (!current) {
+                            currentPlan ? handleUpgradeSubscription(plan.id) : handleUpgrade(plan.id);
+                          }
+                        }}                        
                       >
                         {current ? "Current Plan" : "Upgrade"}
                       </button>
