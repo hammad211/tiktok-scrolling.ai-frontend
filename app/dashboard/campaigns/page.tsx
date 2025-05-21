@@ -9,7 +9,7 @@ interface Campaign {
   id: string
   name: string
   next_video_interval: string
-  status: "Running" | "Paused" | "Completed"
+  status: "RUNNING" | "PAUSED" | "COMPLETED"
 }
 
 export default function CampaignsPage() {
@@ -64,6 +64,9 @@ export default function CampaignsPage() {
   const navigateToCreateCampaign = () => {
     router.push("/dashboard/create/campaign")
   }
+  const navigateToEditCampaign = () => {
+    router.push("/dashboard/campaigns/edit")
+  }
 
   return (
     <div className="container mx-auto py-6 max-w-9xl">
@@ -82,13 +85,13 @@ export default function CampaignsPage() {
         ) : (
           <>
             {campaigns.map((campaign) => (
-              <Card key={campaign.id} className="overflow-hidden">
+              <Card key={campaign.id} className="overflow-hidden cursor-pointer hover:bg-muted/40 transition-colors" onClick={() => navigateToEditCampaign()}>
                 <div className="p-6">
                   <div className="flex justify-between items-start mb-2">
                     <h2 className="text-xl font-bold">{campaign.name}</h2>
                     <div
                       className={`px-3 py-1 rounded-full text-xs font-medium ${
-                        campaign.status === "Running" ? "bg-green-500 text-white" : "bg-gray-200 text-gray-700"
+                        campaign.status === "RUNNING" ? "bg-green-500 text-white" : "bg-gray-200 text-gray-700"
                       }`}
                     >
                       {campaign.status}
