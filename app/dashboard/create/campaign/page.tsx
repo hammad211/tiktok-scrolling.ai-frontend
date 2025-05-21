@@ -93,7 +93,7 @@ export default function CreateCampaignPage() {
 
     try {
       localStorage.removeItem("selectedImageId")
-      const tokenuser = JSON.parse(user)
+      const tokenuser = JSON.parse(user || "{}")
       const res = await fetch(`${baseUrl}/get-all-videos/`, {
         method: "POST",
         headers: {

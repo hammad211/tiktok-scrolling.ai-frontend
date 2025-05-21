@@ -21,20 +21,18 @@ export default function CampaignsPage() {
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
 
-
   useEffect(() => {
     fetchCampaigns()
   }, [])
-  
 
   const fetchCampaigns = async () => {
-    //setIsLoading(true)
-    const tokenuser = JSON.parse(user)
+    const tokenuser = JSON.parse(user || "{}")
     const payload = {
       email: tokenuser?.user?.email,
-    };
-  
-    console.log("📤 Sending email payload to backend:", payload);
+    }
+
+    console.log("📤 Sending email payload to backend:", payload)
+
     try {
       const response = await fetch(`${baseUrl}/get-user-campaigns/`, {
         method: "POST",
@@ -42,14 +40,13 @@ export default function CampaignsPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${jwtToken}`,
         },
-        body: JSON.stringify({
-          email: tokenuser?.user?.email,
-        }),
+        body: JSON.stringify(payload),
       })
-  
+
       if (!response.ok) {
         throw new Error("Failed to fetch campaigns")
       }
+
       const data = await response.json()
       console.log(data)
       setCampaigns(data.campaigns)
@@ -59,12 +56,14 @@ export default function CampaignsPage() {
     } finally {
       setIsLoading(false)
     }
-  }    
+  }
 
   const navigateToCreateCampaign = () => {
     router.push("/dashboard/create/campaign")
   }
-  const navigateToEditCampaign = () => {
+
+  const navigateToEditCampaign = (campaign: Campaign) => {
+    localStorage.setItem("selectedCampaign", JSON.stringify(campaign))
     router.push("/dashboard/campaigns/edit")
   }
 
@@ -75,7 +74,11 @@ export default function CampaignsPage() {
         <HelpCircle className="ml-2 h-5 w-5 text-muted-foreground" />
       </div>
 
-      {error && <div className="bg-destructive/15 text-destructive p-4 rounded-md mb-6">{error}</div>}
+      {error && (
+        <div className="bg-destructive/15 text-destructive p-4 rounded-md mb-6">
+          {error}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {isLoading ? (
@@ -85,21 +88,31 @@ export default function CampaignsPage() {
         ) : (
           <>
             {campaigns.map((campaign) => (
-              <Card key={campaign.id} className="overflow-hidden cursor-pointer hover:bg-muted/40 transition-colors" onClick={() => navigateToEditCampaign()}>
+              <Card
+                key={campaign.id}
+                className="overflow-hidden cursor-pointer hover:bg-muted/40 transition-colors"
+                onClick={() => navigateToEditCampaign(campaign)}
+              >
                 <div className="p-6">
                   <div className="flex justify-between items-start mb-2">
                     <h2 className="text-xl font-bold">{campaign.name}</h2>
                     <div
                       className={`px-3 py-1 rounded-full text-xs font-medium ${
-                        campaign.status === "RUNNING" ? "bg-green-500 text-white" : "bg-gray-200 text-gray-700"
+                        campaign.status === "RUNNING"
+                          ? "bg-green-500 text-white"
+                          : "bg-gray-200 text-gray-700"
                       }`}
                     >
                       {campaign.status}
                     </div>
                   </div>
-                  <p className="text-sm text-muted-foreground">Next video in {campaign.next_video_interval} minutes</p>
+                  <p className="text-sm text-muted-foreground">
+                    Next video in {campaign.next_video_interval} minutes
+                  </p>
                   <div className="mt-4 bg-muted rounded-md h-48 flex items-center justify-center">
-                    <p className="text-sm text-muted-foreground">Next video in {campaign.next_video_interval} minutes</p>
+                    <p className="text-sm text-muted-foreground">
+                      Next video in {campaign.next_video_interval} minutes
+                    </p>
                   </div>
                 </div>
               </Card>
@@ -107,7 +120,7 @@ export default function CampaignsPage() {
 
             <Card
               className="flex items-center justify-center h-64 bg-muted/50 border-dashed cursor-pointer hover:bg-muted/70 transition-colors"
-              onClick={() => navigateToCreateCampaign()}
+              onClick={navigateToCreateCampaign}
             >
               <div className="flex flex-col items-center gap-2 text-muted-foreground">
                 <Plus className="h-6 w-6" />

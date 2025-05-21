@@ -42,6 +42,8 @@ export default function ProductDemosPage() {
   const [editOpen, setEditOpen] = useState(false)
   
   const [currentProduct, setCurrentProduct] = useState<Product | null>(null)
+  const [name, setName] = useState("")
+  const [description, setDescription] = useState("")
   const [jwtToken, setJwtToken] = useState("")
   const [user, setUser] = useState<any>(null)
 
