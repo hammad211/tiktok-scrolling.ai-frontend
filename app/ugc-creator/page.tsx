@@ -360,7 +360,7 @@ export default function ImageToVideoPage() {
     try {
       console.log("Sending request to generate video with:", videoPrompt)
       const jwtToken = localStorage.getItem("jwtToken") || "{}";
-      const response = await fetch(`${baseUrl}/api/generate-video-from-image/`, {
+      const response = await fetch(`${baseUrl}/generate-video-from-image/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

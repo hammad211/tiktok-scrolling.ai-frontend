@@ -151,7 +151,7 @@ export default function DashboardPage() {
 
     try {
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
-      const res = await fetch(`${baseUrl}/api/generate-image/`, {
+      const res = await fetch(`${baseUrl}/generate-image/`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwtToken}` },
         body: JSON.stringify(payload),

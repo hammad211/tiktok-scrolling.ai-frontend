@@ -4,14 +4,27 @@ import { useState, useEffect } from "react"
 import { ArrowLeft, Clock, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  RadioGroup,
+  RadioGroupItem,
+} from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 
-// Define types for our data
 interface DemoVideo {
   id: string
   title: string
@@ -25,47 +38,174 @@ interface GeneratingVideo {
   status: "generating" | "pending"
 }
 
+const convertTo24HourFormat = (timeStr: string): string => {
+  if (!timeStr) return "";
+  const match = timeStr.match(/(\d{1,2}):(\d{2})\s?(AM|PM)?/i);
+  if (!match) return "";
+
+  let hours = parseInt(match[1], 10);
+  const minutes = parseInt(match[2], 10);
+  const period = match[3]?.toUpperCase();
+
+  if (period === "PM" && hours < 12) {
+    hours += 12;
+  } else if (period === "AM" && hours === 12) {
+    hours = 0;
+  }
+  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+};
+
 export default function CampaignPage() {
-  // State for campaign data
-  const [campaignName, setCampaignName] = useState("Campaign #3")
-  const [nextVideoTime, setNextVideoTime] = useState("in about 23 hours")
-  const [scheduledTimes, setScheduledTimes] = useState(["4:30 PM", "2:30 AM"])
+  const [campaign, setCampaign] = useState(() => {
+    const campaignRaw = localStorage.getItem("selectedCampaign");
+    return campaignRaw ? JSON.parse(campaignRaw) : {};
+  });
+  const [campaignName, setCampaignName] = useState(campaign.name || "")
+  const [isEditingName, setIsEditingName] = useState(false)
+  const [nextVideoTime, setNextVideoTime] = useState("calculating...")
+  const [scheduledTimes, setScheduledTimes] = useState<string[]>(campaign.next_video_interval || [])
   const [selectedAccount, setSelectedAccount] = useState("no-account")
 
-  // State for videos
   const [demoVideos, setDemoVideos] = useState<DemoVideo[]>([])
   const [generatingVideos, setGeneratingVideos] = useState<GeneratingVideo[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // State for modal
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
-  const [uploadsPerDay, setUploadsPerDay] = useState("2")
-  const [uploadTimes, setUploadTimes] = useState(["02:25 PM", "04:25 PM"])
-  const [timezone, setTimezone] = useState("Asia/Karachi")
+  const [uploadsPerDay, setUploadsPerDay] = useState("2");
+  const [uploadTimes, setUploadTimes] = useState<string[]>([]);
+  const [timezone, setTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone)
+
   const router = useRouter()
+  const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
+
   const navigateToCreateCampaign = () => {
     router.push("/dashboard/campaigns")
   }
 
-  // Base URL for API
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || "https://api.example.com"
+  const fetchCampaign = async () => {
+    const res = await fetch(`${baseUrl}/get-campaign-by-id/${campaign.id}/`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${localStorage.getItem("jwtToken")}`,
+      },
+    })
+    const data = await res.json()
+    setCampaign(data)
+  }
 
-  // Fetch demo videos on component mount
   useEffect(() => {
-    fetchDemos()
+    fetchCampaign()
   }, [])
 
-  // Function to fetch demo videos from API
+  useEffect(() => {
+    if (isEditModalOpen) {
+      const campaignInterval = campaign.next_video_interval;
+      if (Array.isArray(campaignInterval) && campaignInterval.length > 0) {
+        const newTimesFromCampaign = campaignInterval.map(t =>
+          typeof t === 'string' ? convertTo24HourFormat(t) : ""
+        );
+        setUploadTimes(newTimesFromCampaign);
+        setUploadsPerDay(newTimesFromCampaign.length.toString());
+      } else {
+        const currentModalUploadsPerDay = parseInt(uploadsPerDay, 10);
+        if (isNaN(currentModalUploadsPerDay) || currentModalUploadsPerDay < 1) {
+          setUploadsPerDay("2");
+        }
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isEditModalOpen) return;
+
+    const newCount = parseInt(uploadsPerDay, 10) || 1;
+
+    setUploadTimes(currentTimes => {
+      const currentLength = currentTimes.length;
+      if (currentLength === newCount) {
+        return currentTimes;
+      }
+
+      const newTimesArray = Array(newCount);
+      for (let i = 0; i < newCount; i++) {
+        if (i < currentLength) {
+          newTimesArray[i] = currentTimes[i];
+        } else {
+          newTimesArray[i] = "";
+        }
+      }
+      return newTimesArray;
+    });
+  }, []);
+
+
+  useEffect(() => {
+    fetchDemos()
+
+    const calculateNextVideoTime = () => {
+      if (!campaign.next_video_interval || !Array.isArray(campaign.next_video_interval)) {
+        setNextVideoTime("N/A");
+        return;
+      }
+
+      const now = new Date()
+      let minDiff = Infinity
+
+      if (campaign.next_video_interval.length === 0) {
+        setNextVideoTime("N/A");
+        return;
+      }
+
+      campaign.next_video_interval.forEach((timeStr: string) => {
+        if (!timeStr) return;
+        const twentyFourHourTime = convertTo24HourFormat(timeStr);
+        if (!twentyFourHourTime) return;
+
+        const [hoursStr, minutesStr] = twentyFourHourTime.split(':');
+        const hours = parseInt(hoursStr, 10);
+        const minutes = parseInt(minutesStr, 10);
+
+        if (isNaN(hours) || isNaN(minutes)) return;
+
+        const scheduledTime = new Date(now)
+        scheduledTime.setHours(hours, minutes, 0, 0)
+
+        if (scheduledTime < now) {
+          scheduledTime.setDate(scheduledTime.getDate() + 1)
+        }
+
+        const diff = scheduledTime.getTime() - now.getTime()
+        if (diff < minDiff) {
+          minDiff = diff
+        }
+      })
+
+      if (minDiff === Infinity) {
+        setNextVideoTime("N/A");
+        return;
+      }
+
+      const diffHours = Math.floor(minDiff / (1000 * 60 * 60))
+      const diffMinutes = Math.floor((minDiff % (1000 * 60 * 60)) / (1000 * 60))
+
+      setNextVideoTime(diffHours > 0 ? `${diffHours}h ${diffMinutes}m` : `${diffMinutes}m`)
+    }
+
+    calculateNextVideoTime()
+    const interval = setInterval(calculateNextVideoTime, 60000)
+    return () => clearInterval(interval)
+  }, [campaign.next_video_interval])
+
   const fetchDemos = async () => {
     setIsLoading(true)
     setError(null)
-
     try {
-      localStorage.removeItem("selectedImageId")
-      const user = localStorage.getItem("user")
-      const tokenuser = JSON.parse(user || "{}")
-      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+      const userRaw = localStorage.getItem("user")
+      const tokenUser = userRaw ? JSON.parse(userRaw) : {}
+      const jwtToken = localStorage.getItem("jwtToken") || ""
+
       const res = await fetch(`${baseUrl}/get-all-demos-by-id/`, {
         method: "POST",
         headers: {
@@ -73,7 +213,7 @@ export default function CampaignPage() {
           Authorization: `Bearer ${jwtToken}`,
         },
         body: JSON.stringify({
-          email: tokenuser?.user?.email,
+          email: tokenUser?.user?.email,
         }),
       })
 
@@ -81,8 +221,9 @@ export default function CampaignPage() {
       const data = await res.json()
 
       setDemoVideos(data.demos || [])
-      // Clear the generatingVideos array since they should now be in demovideos
-      setGeneratingVideos((prev) => prev.filter((video) => video.status === "generating" || video.status === "pending"))
+      setGeneratingVideos((prev) =>
+        prev.filter((video) => video.status === "generating" || video.status === "pending")
+      )
     } catch (err) {
       console.error(`Error fetching demos`, err)
       setError("Error loading demos. Please try again.")
@@ -91,48 +232,136 @@ export default function CampaignPage() {
     }
   }
 
+  const handleSaveSchedule = async () => {
+    try {
+      const jwtToken = localStorage.getItem("jwtToken") || ""
+      const validUploadTimes = uploadTimes.filter(time => time && time.match(/^\d{2}:\d{2}$/));
+
+      const res = await fetch(`${baseUrl}/update-campaign/${campaign.id}/`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({ next_video_interval: validUploadTimes }),
+      })
+
+      if (!res.ok) throw new Error("Failed to update schedule")
+
+      const responseData = await res.json();
+      localStorage.removeItem("selectedCampaign")
+      localStorage.setItem("selectedCampaign", JSON.stringify(responseData))
+      fetchCampaign()
+      setCampaign(responseData);
+      setScheduledTimes(responseData.next_video_interval || []);
+      setIsEditModalOpen(false)
+    } catch (err) {
+      console.error("Error updating schedule:", err)
+    }
+  }
+
+  const handleCampaignNameEdit = async () => {
+    if (isEditingName) {
+      try {
+        const jwtToken = localStorage.getItem("jwtToken") || ""
+        const res = await fetch(`${baseUrl}/update-campaign/${campaign.id}/`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
+          body: JSON.stringify({ name: campaignName }),
+        })
+
+        if (!res.ok) throw new Error("Failed to update campaign name")
+
+        const responseData = await res.json();
+        localStorage.removeItem("selectedCampaign")
+        localStorage.setItem("selectedCampaign", JSON.stringify(responseData))
+        fetchCampaign()
+        setCampaign(responseData);
+      } catch (err) {
+        console.error("Error updating campaign name:", err)
+      }
+    }
+    setIsEditingName(!isEditingName)
+  }
+
   return (
     <div className="container mx-auto p-6 max-w-6xl">
-      {/* Navigation */}
       <div className="mb-6">
-        <Button variant="ghost" className="flex items-center gap-2 text-gray-600 hover:text-gray-900" onClick={() => navigateToCreateCampaign()}>
+        <Button
+          variant="ghost"
+          className="flex items-center gap-2 text-gray-600 hover:text-gray-900"
+          onClick={navigateToCreateCampaign}
+        >
           <ArrowLeft size={16} />
           <span>Back to campaigns</span>
         </Button>
       </div>
 
-      {/* Campaign Header */}
       <div className="flex justify-between items-center mb-8">
         <div className="flex items-center gap-2">
-          <h1 className="text-3xl font-bold">{campaignName}</h1>
+          {isEditingName ? (
+            <input
+              type="text"
+              value={campaignName}
+              onChange={(e) => setCampaignName(e.target.value)}
+              onBlur={handleCampaignNameEdit}
+              onKeyDown={(e) => e.key === 'Enter' && handleCampaignNameEdit()}
+              className="text-3xl font-bold border border-gray-300 rounded px-2 py-1"
+            />
+          ) : (
+            <h1 className="text-3xl font-bold">{campaignName || "Campaign Name"}</h1>
+          )}
           <Button
             variant="ghost"
             className="text-blue-500 hover:text-blue-700"
-            onClick={() => {
-              /* Handle campaign name edit */
-            }}
+            onClick={handleCampaignNameEdit}
           >
-            Edit
+            {isEditingName ? "Save" : "Edit"}
           </Button>
         </div>
         <div className="flex gap-3">
-          <Button
-            variant="outline"
-            className="bg-blue-500 text-white hover:bg-blue-600"
-            onClick={() => {
-              /* Handle campaign details name edit */
-            }}
-          >
+          <Button variant="outline" className="bg-blue-500 text-white hover:bg-blue-600">
             Edit details
           </Button>
-          <Button variant="outline">Pause Campaign</Button>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              const newStatus = campaign.status === "PAUSED" ? "RUNNING" : "PAUSED";
+              const action = newStatus === "PAUSED" ? "paused" : "resumed";
+
+              try {
+                const jwtToken = localStorage.getItem("jwtToken") || "";
+                const res = await fetch(`${baseUrl}/update-campaign/${campaign.id}/`, {
+                  method: "PATCH",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${jwtToken}`,
+                  },
+                  body: JSON.stringify({ status: newStatus }),
+                });
+
+                if (!res.ok) throw new Error(`Failed to ${action} campaign`);
+
+                const responseData = await res.json();
+                localStorage.removeItem("selectedCampaign")
+                localStorage.setItem("selectedCampaign", JSON.stringify(responseData));
+                
+                setCampaign(responseData);
+              } catch (err) {
+                console.error(`Failed to ${action} campaign:`, err);
+              }
+            }}
+          >
+            {campaign.status === "PAUSED" ? "Resume Campaign" : "Pause Campaign"}
+          </Button>
           <Button variant="destructive">Delete Campaign</Button>
         </div>
       </div>
 
-      {/* Campaign Info Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-        {/* Next Video Card */}
         <Card className="p-6 relative">
           <div className="flex justify-between items-start">
             <p className="text-gray-500 mb-2">Next video</p>
@@ -144,13 +373,12 @@ export default function CampaignPage() {
               Edit
             </Button>
           </div>
-          <h2 className="text-2xl font-semibold text-center mb-4">{nextVideoTime}</h2>
+          <h2 className="text-2xl font-semibold text-center mb-4">in about {nextVideoTime}</h2>
         </Card>
 
-        {/* Auto-publishing Card */}
         <Card className="p-6">
           <h3 className="text-lg font-semibold mb-4">Auto-publishing</h3>
-          <RadioGroup defaultValue={selectedAccount} className="space-y-3">
+          <RadioGroup defaultValue={selectedAccount} onValueChange={setSelectedAccount} className="space-y-3">
             <div className="flex items-center space-x-2">
               <RadioGroupItem value="no-account" id="no-account" />
               <Label htmlFor="no-account">No Account</Label>
@@ -163,7 +391,6 @@ export default function CampaignPage() {
         </Card>
       </div>
 
-      {/* Video Gallery */}
       <div className="mt-8">
         <h2 className="text-xl font-semibold mb-4">Videos</h2>
         {isLoading ? (
@@ -172,62 +399,70 @@ export default function CampaignPage() {
           <div className="text-center py-8 text-red-500">{error}</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {demoVideos.length === 0 ? (
+            {demoVideos.length === 0 && generatingVideos.length === 0 ? (
               <div className="col-span-full text-center py-8 text-gray-500">No videos found</div>
             ) : (
-              demoVideos.map((video) => (
-                <Card key={video.id} className="overflow-hidden">
-                  <div className="relative aspect-[9/16] bg-gray-100">
-                    <Image
-                      src={video.thumbnail || "/placeholder.svg?height=400&width=225"}
-                      alt={video.title}
-                      fill
-                      className="object-cover"
-                    />
-                  </div>
-                  <div className="p-3">
-                    <p className="font-medium line-clamp-2">{video.title}</p>
-                    <p className="text-sm text-gray-500 mt-1">{new Date(video.createdAt).toLocaleDateString()}</p>
-                  </div>
-                </Card>
-              ))
+              <>
+                {demoVideos.map((video) => (
+                  <Card key={video.id} className="overflow-hidden">
+                    <div className="relative aspect-[9/16] bg-gray-100">
+                      <Image
+                        src={video.thumbnail || "/placeholder.svg?height=400&width=225"}
+                        alt={video.title || "Video thumbnail"}
+                        fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                        className="object-cover"
+                      />
+                    </div>
+                    <div className="p-3">
+                      <p className="font-medium line-clamp-2">{video.title || "Untitled Video"}</p>
+                      <p className="text-sm text-gray-500 mt-1">
+                        {new Date(video.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </Card>
+                ))}
+                {generatingVideos.map((video) => (
+                  <Card key={video.id} className="overflow-hidden">
+                    <div className="relative aspect-[9/16] bg-gray-100 flex items-center justify-center">
+                      <div className="text-center p-4">
+                        <Clock className="mx-auto mb-2 animate-spin" />
+                        <p>{video.status === "generating" ? "Generating..." : "Pending..."}</p>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </>
             )}
-            {generatingVideos.map((video) => (
-              <Card key={video.id} className="overflow-hidden">
-                <div className="relative aspect-[9/16] bg-gray-100 flex items-center justify-center">
-                  <div className="text-center p-4">
-                    <Clock className="mx-auto mb-2" />
-                    <p>{video.status === "generating" ? "Generating..." : "Pending..."}</p>
-                  </div>
-                </div>
-              </Card>
-            ))}
           </div>
         )}
       </div>
 
-      {/* Edit Schedule Modal */}
       <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Update Schedule</DialogTitle>
           </DialogHeader>
           <div className="space-y-6 py-4">
-            <p className="text-gray-500">Set how often you want the automation to run</p>
+            <p className="text-sm text-gray-500">Set how often you want the automation to run.</p>
 
             <div className="space-y-2">
               <Label htmlFor="uploads-per-day">Uploads (per day)</Label>
-              <Select value={uploadsPerDay} onValueChange={setUploadsPerDay}>
+              <Select
+                value={uploadsPerDay}
+                onValueChange={(value) => {
+                  setUploadsPerDay(value)
+                }}
+              >
                 <SelectTrigger id="uploads-per-day">
                   <SelectValue placeholder="Select uploads per day" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="1">1</SelectItem>
-                  <SelectItem value="2">2</SelectItem>
-                  <SelectItem value="3">3</SelectItem>
-                  <SelectItem value="4">4</SelectItem>
-                  <SelectItem value="5">5</SelectItem>
-                  <SelectItem value="6">6</SelectItem>
+                  {[...Array(6)].map((_, i) => (
+                    <SelectItem key={i + 1} value={(i + 1).toString()}>
+                      {i + 1}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -235,44 +470,34 @@ export default function CampaignPage() {
             <div className="space-y-2">
               <Label>Upload Times</Label>
               <div className="space-y-3">
-                {uploadTimes.map((time, index) => (
-                  <div key={index} className="relative">
-                    <input
-                      type="text"
-                      value={time}
-                      onChange={(e) => {
-                        const newTimes = [...uploadTimes]
-                        newTimes[index] = e.target.value
-                        setUploadTimes(newTimes)
-                      }}
-                      className="w-full p-2 pr-10 border rounded-md"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400"
-                    >
-                      <Clock size={16} />
-                    </Button>
-                  </div>
-                ))}
+                {uploadTimes.map((time: string, index: number) => {
+                  return (
+                    <div key={index} className="relative">
+                      <input
+                        type="time"
+                        value={time || ''}
+                        onChange={(e) => {
+                          const newTimes = [...uploadTimes];
+                          newTimes[index] = e.target.value;
+                          setUploadTimes(newTimes);
+                        }}
+                        className="w-full p-2 pr-10 border rounded-md appearance-none dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                        step="300"
+                      />
+                      <Clock size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="text-sm text-gray-500">{timezone}</div>
+            <div className="text-sm text-gray-500">Your current timezone: {timezone}</div>
 
             <div className="flex justify-end gap-3 mt-6">
               <Button variant="outline" onClick={() => setIsEditModalOpen(false)}>
                 Cancel
               </Button>
-              <Button
-                onClick={() => {
-                  // Handle update logic here
-                  setIsEditModalOpen(false)
-                }}
-              >
-                Update
-              </Button>
+              <Button onClick={handleSaveSchedule}>Update</Button>
             </div>
           </div>
         </DialogContent>
