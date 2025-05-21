@@ -119,7 +119,9 @@ export default function CampaignPage() {
           <Button
             variant="outline"
             className="bg-blue-500 text-white hover:bg-blue-600"
-            onClick={() => setIsEditModalOpen(true)}
+            onClick={() => {
+              /* Handle campaign details name edit */
+            }}
           >
             Edit details
           </Button>
@@ -143,16 +145,6 @@ export default function CampaignPage() {
             </Button>
           </div>
           <h2 className="text-2xl font-semibold text-center mb-4">{nextVideoTime}</h2>
-          <div className="flex justify-center gap-4">
-            {scheduledTimes.map((time, index) => (
-              <div
-                key={index}
-                className={`px-4 py-2 rounded-md border ${index === 0 ? "" : "bg-blue-50 border-blue-200"}`}
-              >
-                {time}
-              </div>
-            ))}
-          </div>
         </Card>
 
         {/* Auto-publishing Card */}
@@ -162,13 +154,6 @@ export default function CampaignPage() {
             <div className="flex items-center space-x-2">
               <RadioGroupItem value="no-account" id="no-account" />
               <Label htmlFor="no-account">No Account</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="searchthetrend" id="searchthetrend" />
-              <Label htmlFor="searchthetrend" className="flex items-center gap-2">
-                <span className="text-gray-500">—</span>
-                @searchthetrend
-              </Label>
             </div>
           </RadioGroup>
           <Button variant="ghost" className="text-blue-500 mt-4 pl-0">
