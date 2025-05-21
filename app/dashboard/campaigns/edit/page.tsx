@@ -26,11 +26,12 @@ import Image from "next/image"
 import { useRouter } from "next/navigation"
 
 interface DemoVideo {
-  id: string
-  title: string
-  thumbnail: string
-  status: string
-  createdAt: string
+  id: string;
+  title: string;
+  thumbnail: string;
+  status: string;
+  createdAt: string;
+  url: string;
 }
 
 interface GeneratingVideo {
@@ -60,21 +61,21 @@ export default function CampaignPage() {
     const campaignRaw = localStorage.getItem("selectedCampaign");
     return campaignRaw ? JSON.parse(campaignRaw) : {};
   });
-  const [campaignName, setCampaignName] = useState(campaign.name || "")
+  const [campaignName, setCampaignName] = useState<string>(campaign.name || "")
   const [isEditingName, setIsEditingName] = useState(false)
   const [nextVideoTime, setNextVideoTime] = useState("calculating...")
   const [scheduledTimes, setScheduledTimes] = useState<string[]>(campaign.next_video_interval || [])
-  const [selectedAccount, setSelectedAccount] = useState("no-account")
+  const [selectedAccount, setSelectedAccount] = useState<string>("no-account")
 
-  const [demoVideos, setDemoVideos] = useState<DemoVideo[]>([])
-  const [generatingVideos, setGeneratingVideos] = useState<GeneratingVideo[]>([])
-  const [isLoading, setIsLoading] = useState(false)
+  const [demoVideos, setDemoVideos] = useState<DemoVideo[]>([]) // Each DemoVideo now includes a url
+  const [generatingVideos, setGeneratingVideos] = useState<GeneratingVideo[]>([]) // status: "generating" | "pending"
+  const [isLoading, setIsLoading] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
-  const [uploadsPerDay, setUploadsPerDay] = useState("2");
-  const [uploadTimes, setUploadTimes] = useState<string[]>([]);
-  const [timezone, setTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false)
+  const [uploadsPerDay, setUploadsPerDay] = useState<string>("2");
+  const [uploadTimes, setUploadTimes] = useState<string[]>([""]);
+  const [timezone, setTimezone] = useState<string>(Intl.DateTimeFormat().resolvedOptions().timeZone)
 
   const router = useRouter()
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
@@ -113,9 +114,10 @@ export default function CampaignPage() {
         if (isNaN(currentModalUploadsPerDay) || currentModalUploadsPerDay < 1) {
           setUploadsPerDay("2");
         }
+        setUploadTimes(Array(parseInt(uploadsPerDay, 10)).fill(""));
       }
     }
-  }, []);
+  }, [uploadsPerDay, isEditModalOpen]);
 
   useEffect(() => {
     if (!isEditModalOpen) return;
@@ -138,7 +140,7 @@ export default function CampaignPage() {
       }
       return newTimesArray;
     });
-  }, []);
+  }, [uploadsPerDay]);
 
 
   useEffect(() => {
@@ -249,11 +251,11 @@ export default function CampaignPage() {
       if (!res.ok) throw new Error("Failed to update schedule")
 
       const responseData = await res.json();
-      localStorage.removeItem("selectedCampaign")
+      console.log(responseData)
       localStorage.setItem("selectedCampaign", JSON.stringify(responseData))
       fetchCampaign()
-      setCampaign(responseData);
       setScheduledTimes(responseData.next_video_interval || []);
+      setUploadTimes(responseData.next_video_interval || []);
       setIsEditModalOpen(false)
     } catch (err) {
       console.error("Error updating schedule:", err)
@@ -276,8 +278,7 @@ export default function CampaignPage() {
         if (!res.ok) throw new Error("Failed to update campaign name")
 
         const responseData = await res.json();
-        localStorage.removeItem("selectedCampaign")
-        localStorage.setItem("selectedCampaign", JSON.stringify(responseData))
+          localStorage.setItem("selectedCampaign", JSON.stringify(responseData))
         fetchCampaign()
         setCampaign(responseData);
       } catch (err) {
@@ -310,6 +311,8 @@ export default function CampaignPage() {
               onBlur={handleCampaignNameEdit}
               onKeyDown={(e) => e.key === 'Enter' && handleCampaignNameEdit()}
               className="text-3xl font-bold border border-gray-300 rounded px-2 py-1"
+              placeholder="Campaign Name"
+              autoFocus
             />
           ) : (
             <h1 className="text-3xl font-bold">{campaignName || "Campaign Name"}</h1>
@@ -346,9 +349,8 @@ export default function CampaignPage() {
                 if (!res.ok) throw new Error(`Failed to ${action} campaign`);
 
                 const responseData = await res.json();
-                localStorage.removeItem("selectedCampaign")
                 localStorage.setItem("selectedCampaign", JSON.stringify(responseData));
-                
+
                 setCampaign(responseData);
               } catch (err) {
                 console.error(`Failed to ${action} campaign:`, err);
@@ -406,12 +408,10 @@ export default function CampaignPage() {
                 {demoVideos.map((video) => (
                   <Card key={video.id} className="overflow-hidden">
                     <div className="relative aspect-[9/16] bg-gray-100">
-                      <Image
-                        src={video.thumbnail || "/placeholder.svg?height=400&width=225"}
-                        alt={video.title || "Video thumbnail"}
-                        fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                        className="object-cover"
+                      <video
+                        src={video.url}
+                        controls
+                        className="w-full h-full object-cover"
                       />
                     </div>
                     <div className="p-3">
@@ -481,10 +481,9 @@ export default function CampaignPage() {
                           newTimes[index] = e.target.value;
                           setUploadTimes(newTimes);
                         }}
-                        className="w-full p-2 pr-10 border rounded-md appearance-none dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                        className="w-full p-2 border rounded-md appearance-none dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                         step="300"
                       />
-                      <Clock size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                     </div>
                   );
                 })}
