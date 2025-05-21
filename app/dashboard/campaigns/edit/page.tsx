@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { ArrowLeft, Clock, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -57,6 +57,8 @@ const convertTo24HourFormat = (timeStr: string): string => {
 };
 
 export default function CampaignPage() {
+  const initializedRef = useRef(false);
+  const justInitializedRef = useRef(false);
   const [campaign, setCampaign] = useState(() => {
     const campaignRaw = localStorage.getItem("selectedCampaign");
     return campaignRaw ? JSON.parse(campaignRaw) : {};
@@ -67,8 +69,8 @@ export default function CampaignPage() {
   const [scheduledTimes, setScheduledTimes] = useState<string[]>(campaign.next_video_interval || [])
   const [selectedAccount, setSelectedAccount] = useState<string>("no-account")
 
-  const [demoVideos, setDemoVideos] = useState<DemoVideo[]>([]) // Each DemoVideo now includes a url
-  const [generatingVideos, setGeneratingVideos] = useState<GeneratingVideo[]>([]) // status: "generating" | "pending"
+  const [demoVideos, setDemoVideos] = useState<DemoVideo[]>([])
+  const [generatingVideos, setGeneratingVideos] = useState<GeneratingVideo[]>([])
   const [isLoading, setIsLoading] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -101,46 +103,48 @@ export default function CampaignPage() {
   }, [])
 
   useEffect(() => {
-    if (isEditModalOpen) {
+    if (isEditModalOpen && !initializedRef.current) {
       const campaignInterval = campaign.next_video_interval;
       if (Array.isArray(campaignInterval) && campaignInterval.length > 0) {
         const newTimesFromCampaign = campaignInterval.map(t =>
           typeof t === 'string' ? convertTo24HourFormat(t) : ""
         );
-        setUploadTimes(newTimesFromCampaign);
         setUploadsPerDay(newTimesFromCampaign.length.toString());
+        setUploadTimes(newTimesFromCampaign);
+        justInitializedRef.current = true;
       } else {
-        const currentModalUploadsPerDay = parseInt(uploadsPerDay, 10);
-        if (isNaN(currentModalUploadsPerDay) || currentModalUploadsPerDay < 1) {
-          setUploadsPerDay("2");
-        }
-        setUploadTimes(Array(parseInt(uploadsPerDay, 10)).fill(""));
+        const count = parseInt(uploadsPerDay, 10);
+        const validCount = isNaN(count) || count < 1 ? 2 : count;
+        setUploadsPerDay(validCount.toString());
+        setUploadTimes(Array(validCount).fill(""));
+        justInitializedRef.current = true;
       }
+      initializedRef.current = true;
     }
-  }, [uploadsPerDay, isEditModalOpen]);
+    if (!isEditModalOpen) {
+      initializedRef.current = false;
+    }
+  }, [isEditModalOpen, campaign]);
 
   useEffect(() => {
     if (!isEditModalOpen) return;
-
+    if (justInitializedRef.current) {
+      justInitializedRef.current = false;
+      return;
+    }
     const newCount = parseInt(uploadsPerDay, 10) || 1;
-
     setUploadTimes(currentTimes => {
       const currentLength = currentTimes.length;
       if (currentLength === newCount) {
         return currentTimes;
       }
-
       const newTimesArray = Array(newCount);
       for (let i = 0; i < newCount; i++) {
-        if (i < currentLength) {
-          newTimesArray[i] = currentTimes[i];
-        } else {
-          newTimesArray[i] = "";
-        }
+        newTimesArray[i] = currentTimes[i] || "";
       }
       return newTimesArray;
     });
-  }, [uploadsPerDay]);
+  }, [uploadsPerDay, isEditModalOpen]);
 
 
   useEffect(() => {
