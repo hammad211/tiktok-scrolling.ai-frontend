@@ -282,7 +282,7 @@ export default function CampaignPage() {
         if (!res.ok) throw new Error("Failed to update campaign name")
 
         const responseData = await res.json();
-          localStorage.setItem("selectedCampaign", JSON.stringify(responseData))
+        localStorage.setItem("selectedCampaign", JSON.stringify(responseData))
         fetchCampaign()
         setCampaign(responseData);
       } catch (err) {
@@ -373,13 +373,53 @@ export default function CampaignPage() {
             <p className="text-gray-500 mb-2">Next video</p>
             <Button
               variant="ghost"
-              className="text-gray-500 absolute top-4 right-4"
+              className="text-gray-500 absolute top-4 right-4 border border-gray-300"
               onClick={() => setIsEditModalOpen(true)}
             >
               Edit
             </Button>
           </div>
           <h2 className="text-2xl font-semibold text-center mb-4">in about {nextVideoTime}</h2>
+          {(() => {
+            const now = new Date();
+
+            const intervalsWithTime = campaign.next_video_interval.map((interval: string) => {
+              const [hours, minutes] = interval.split(':').map(Number);
+              const date = new Date();
+              date.setHours(hours, minutes, 0, 0);
+              return date;
+            });
+
+            const nearestIndex = intervalsWithTime.reduce((nearestIdx: number, date: Date, idx: number, arr: Date[]) => {
+              if (date > now) {
+                if (nearestIdx === -1 || date < arr[nearestIdx]) {
+                  return idx;
+                }
+              }
+              return nearestIdx;
+            }, -1);
+
+            return campaign.next_video_interval.map((interval: string, index: number) => {
+              const time = new Date(`1970-01-01T${interval}:00`);
+              const formattedTime = time.toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: true,
+              });
+
+              const isNearest = index === nearestIndex;
+
+              return (
+                <button
+                  key={index}
+                  className={`text-sm border px-3 py-1 rounded-md mr-2 mb-2 ${isNearest ? 'bg-blue-300 bg-opacity-50' : ''
+                    }`}
+                >
+                  {formattedTime}
+                </button>
+              );
+            });
+          })()}
         </Card>
 
         <Card className="p-6">
@@ -417,12 +457,6 @@ export default function CampaignPage() {
                         controls
                         className="w-full h-full object-cover"
                       />
-                    </div>
-                    <div className="p-3">
-                      <p className="font-medium line-clamp-2">{video.title || "Untitled Video"}</p>
-                      <p className="text-sm text-gray-500 mt-1">
-                        {new Date(video.createdAt).toLocaleDateString()}
-                      </p>
                     </div>
                   </Card>
                 ))}
