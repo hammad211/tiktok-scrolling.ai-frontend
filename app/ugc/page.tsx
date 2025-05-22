@@ -136,10 +136,13 @@ export default function UGCAdCreator() {
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
       const data = await res.json();
       setUserPlan(data.user_plan);
-      if (userPlan?.avatars === 0) {
+      if (userPlan?.videos === 0) {
         setDisabledPlan(true)
       }
     } catch (err) {
+      if (!userPlan || userPlan?.videos === 0) {
+        setDisabledPlan(true)
+      }
       console.error("Error fetching current plan", err);
     }
   };
@@ -529,16 +532,6 @@ export default function UGCAdCreator() {
   return (
     <>
       <div className="w-full p-4">
-        <div>
-          {disabledPlan && (
-            <Card className="mx-auto border border-red-500 rounded-2xl p-4 bg-red-50 shadow-md">
-              <p className="text-red-700 font-semibold text-center text-lg">
-                🚫 You have reached your plan limit.
-                Please renew your plan.
-              </p>
-            </Card>
-          )}
-        </div>
         <h1 className="text-2xl font-semibold text-gray-800 mb-4">Create UGC ads</h1>
 
         {error && (
@@ -862,7 +855,12 @@ export default function UGCAdCreator() {
                   </div>
                 </div>
               </div>
-              <Button
+              {disabledPlan ? (
+                  <Button className="bg-gray-800 text-white cursor-not-allowed py-2 rounded-md w-full" disabled>
+                    Subscription required to use
+                  </Button>
+                ) : (
+                  <Button
                 className="bg-orange-500 hover:bg-orange-600 text-white py-2 rounded-md w-full"
                 disabled={hasPendingVideo() || disabledPlan}
                 onClick={async () => {
@@ -965,6 +963,7 @@ export default function UGCAdCreator() {
               >
                 Create
               </Button>
+                )}
               {hasPendingVideo() && (
                 <p className="text-sm text-orange-600 text-center">
                   Please wait for the current video to finish processing before creating a new one.

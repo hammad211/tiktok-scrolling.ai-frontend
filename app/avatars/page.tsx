@@ -113,11 +113,14 @@ export default function DashboardPage() {
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
       const data = await res.json();
       setUserPlan(data.user_plan);
-      if (userPlan?.avatars === 0) {
+      if (!userPlan || userPlan?.avatars === 0) {
         setDisabledPlan(true)
       }
     } catch (err) {
       console.error("Error fetching current plan", err);
+      if (!userPlan || userPlan?.avatars === 0) {
+        setDisabledPlan(true)
+      }
     }
   };
 
@@ -278,10 +281,9 @@ export default function DashboardPage() {
 
         <div>
           {disabledPlan && (
-            <Card className="mx-auto border border-red-500 rounded-2xl p-4 bg-red-50 shadow-md">
-              <p className="text-red-700 font-semibold text-center text-lg">
-                🚫 You have reached your plan limit.
-                Please renew your plan.
+            <Card className="mx-auto border border-blue-300 square-2xl p-4 bg-blue-50 shadow-md">
+              <p className="text-blue-500 text-center text-lg">
+                <span className="font-semibold">Upgrade Plan</span> to use UGC Avatar Generator.
               </p>
             </Card>
           )}

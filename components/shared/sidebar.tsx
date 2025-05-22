@@ -190,7 +190,7 @@ const Sidebar: React.FC = () => {
               />
               <NavItem
                 id="hook-demo"
-                href="#hook-demo"
+                href="/ugc"
                 icon={<PlaySquare size={18} />}
                 label="Hook + Demo"
                 isActive={activeItem === "hook-demo"}
@@ -239,7 +239,7 @@ const Sidebar: React.FC = () => {
           <div className="p-3 text-xs">
             <div className="bg-white rounded-md p-3 border border-gray-200">
               <div className="flex justify-between mb-1">
-                <span className="text-gray-700">{userPlan?.videos} videos remaining</span>
+                <span className="text-gray-700">{userPlan?.videos || 0} videos remaining</span>
               </div>
               <div className="text-gray-500 mb-2">Resets in {remainingDays} days</div>
               <div className="h-1 w-full bg-gray-200 rounded-full mb-3">
