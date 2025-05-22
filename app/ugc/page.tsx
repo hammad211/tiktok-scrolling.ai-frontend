@@ -26,6 +26,25 @@ interface Hook {
   text: string
 }
 
+interface Plan {
+  id: string;
+  avatars: number;
+  campaigns: number;
+  videos: number;
+  end_date: string;
+  payment_method: string;
+  plan: number;
+  plan_amount: string;
+  plan_interval: string;
+  plan_name: string;
+  start_date: string;
+  status: string;
+  stripe_customer_id: string;
+  stripe_price_id: string;
+  stripe_subscription_id: string;
+  user: number;
+}
+
 export default function UGCAdCreator() {
   const router = useRouter()
   const [hookText, setHookText] = useState("")
@@ -36,11 +55,11 @@ export default function UGCAdCreator() {
   const [selectedAvatar, setSelectedAvatar] = useState(0)
   const [selectedDemo, setSelectedDemo] = useState(1)
   const [currentHookIndex, setCurrentHookIndex] = useState(0)
-  const [demos, setDemos] = useState([])
+  const [demos, setDemos] = useState<Array<{ id: string; url: string }>>([])
   const [isLoading, setIsLoading] = useState(true)
   const videoRefs = useRef({})
   const [demovideos, setDemoVideos] = useState<Video[]>([])
-  const [avatars, setAvatars] = useState([])
+  const [avatars, setAvatars] = useState<Array<{ id: string; url: string }>>([])
   const [avatarsuploads, setAvatarsUploads] = useState([])
   const [generatingVideos, setGeneratingVideos] = useState<
     { id: string; status: "generating" | "pending" | "completed"; url?: string; task_id?: string }[]
@@ -54,15 +73,15 @@ export default function UGCAdCreator() {
   const [isLoadingProducts, setIsLoadingProducts] = useState(false)
   const [isLoadingHooks, setIsLoadingHooks] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [userPlan, setUserPlan] = useState<Plan | null>(null)
+  const [disabledPlan, setDisabledPlan] = useState(false)
 
-  // Get JWT token and user from localStorage
   const getAuthDetails = () => {
     const jwtToken = localStorage.getItem("jwtToken") || "{}"
     const user = JSON.parse(localStorage.getItem("user") || "{}")
     return { jwtToken, user }
   }
 
-  // Fetch user products
   const fetchUserProducts = async () => {
     setIsLoadingProducts(true)
     try {
@@ -83,7 +102,6 @@ export default function UGCAdCreator() {
         const data = await response.json()
         setProducts(data.products)
 
-        // Set the first product as selected if available
         if (data.products.length > 0) {
           setSelectedProduct(data.products[0])
           fetchProductHooks(data.products[0].id.toString())
@@ -99,7 +117,33 @@ export default function UGCAdCreator() {
     }
   }
 
-  // Fetch hooks for selected product
+  const getCurrentPlan = async () => {
+    try {
+      const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+      const userData = JSON.parse(localStorage.getItem("user") || "{}");
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+
+      const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${jwtToken}`
+        },
+        body: JSON.stringify({
+          email: userData?.user?.email,
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+      const data = await res.json();
+      setUserPlan(data.user_plan);
+      if (userPlan?.avatars === 0) {
+        setDisabledPlan(true)
+      }
+    } catch (err) {
+      console.error("Error fetching current plan", err);
+    }
+  };
+
   const fetchProductHooks = async (productId: string) => {
     setIsLoadingHooks(true)
     try {
@@ -122,36 +166,35 @@ export default function UGCAdCreator() {
         const fetchedHooks = data.hooks || []
         setHooks(fetchedHooks)
 
-        // Reset hook index
         setCurrentHookIndex(0)
 
-        // If hooks are available, set the first hook text, otherwise clear the hook text
         if (fetchedHooks.length > 0) {
           setHookText(fetchedHooks[0].text)
         } else {
-          setHookText("") // Clear the hook text when no hooks are available
+          setHookText("")
         }
       } else {
         const data = await response.json()
         console.error("Failed to fetch hooks:", data.error)
         setHooks([])
-        setHookText("") // Clear the hook text on error
+        setHookText("")
       }
     } catch (error) {
       console.error("Error fetching hooks:", error)
       setHooks([])
-      setHookText("") // Clear the hook text on error
+      setHookText("")
     } finally {
       setIsLoadingHooks(false)
     }
   }
 
-  // Fetch products on component mount
+  useEffect(() => {
+    getCurrentPlan()
+  }, [])
+
   useEffect(() => {
     fetchUserProducts()
   }, [baseUrl])
-
-  // Sample 10 hooks
   // const sampleHooks = [
   //   "Imagine seeing what was trending a year ago, and what people are still advertising today?",
   //   "What if you could predict next year's hottest trends?",
@@ -165,14 +208,11 @@ export default function UGCAdCreator() {
   //   "The past holds the key to creating tomorrow's most powerful ads.",
   // ]
 
-  // Fetch demos when component mounts
   useEffect(() => {
     const fetchDemos = async () => {
       try {
         setIsLoading(true)
-        // Get JWT token from localStorage or your auth context
         const jwtToken = localStorage.getItem("jwtToken") || "{}"
-        // Get user from localStorage or your auth context
         const user = JSON.parse(localStorage.getItem("user") || "{}")
 
         const res = await fetch(`${baseUrl}/get-all-demos-by-id/`, {
@@ -196,7 +236,6 @@ export default function UGCAdCreator() {
         setDemos(data.demos || [])
       } catch (error) {
         console.error("Error fetching demos:", error)
-        // Set empty demos array in case of error
         setDemos([])
       } finally {
         setIsLoading(false)
@@ -222,7 +261,6 @@ export default function UGCAdCreator() {
 
       if (method === "videos") {
         setDemoVideos(data.videos || [])
-        // Clear the generatingVideos array since they should now be in demovideos
         setGeneratingVideos((prev) =>
           prev.filter((video) => video.status === "generating" || video.status === "pending"),
         )
@@ -232,14 +270,11 @@ export default function UGCAdCreator() {
     }
   }
 
-  // Function to check if there's already a video in PENDING state
   const hasPendingVideo = () => {
     return generatingVideos.some((video) => video.status === "pending" || video.status === "generating")
   }
 
-  // Function to update localStorage with current generating videos
-  const updateLocalStorage = (videos) => {
-    // Only store videos that are still in progress (generating or pending)
+  const updateLocalStorage = (videos: { id: string; status: "generating" | "pending" | "completed"; url?: string; task_id?: string }[]) => {
     const videosToStore = videos.filter((video) => video.status === "generating" || video.status === "pending")
 
     if (videosToStore.length > 0) {
@@ -251,11 +286,10 @@ export default function UGCAdCreator() {
     }
   }
 
-  const pollVideoStatus = async (taskId, tempId) => {
+  const pollVideoStatus = async (taskId: number, tempId: string) => {
     try {
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
 
-      // Create a polling interval
       const intervalId = setInterval(async () => {
         const statusRes = await fetch(`${baseUrl}/check-ad-video-status/${taskId}/`, {
           method: "GET",
@@ -272,13 +306,10 @@ export default function UGCAdCreator() {
         console.log("Video status:", statusData)
 
         if (statusData.status === "SUCCEEDED") {
-          // Clear the interval once we have a success
           clearInterval(intervalId)
 
-          // Update the generating video with completed status and URL
-          setGeneratingVideos((prev) => {
-            // Find the video we're updating
-            const videoToUpdate = prev.find((v) => v.id === tempId)
+          setGeneratingVideos((prev: any) => {
+            const videoToUpdate = prev.find((v: any) => v.id === tempId)
 
             if (!videoToUpdate) {
               console.log("Video not found in state:", tempId)
@@ -287,37 +318,30 @@ export default function UGCAdCreator() {
 
             console.log("Updating video status to completed:", tempId)
 
-            // Create new array with the updated video
-            const updated = prev.map((video) =>
+            const updated = prev.map((video: any) =>
               video.id === tempId
                 ? { ...video, status: "completed", url: statusData.video_url, task_id: undefined }
                 : video,
             )
 
-            // Update localStorage immediately
             updateLocalStorage(updated)
 
             return updated
           })
         } else if (statusData.status === "PENDING") {
-          // Update status to pending
-          setGeneratingVideos((prev) => {
-            const updated = prev.map((video) => (video.id === tempId ? { ...video, status: "pending" } : video))
+          setGeneratingVideos((prev: any) => {
+            const updated = prev.map((video: any) => (video.id === tempId ? { ...video, status: "pending" } : video))
 
-            // Update localStorage
             updateLocalStorage(updated)
 
             return updated
           })
         } else if (statusData.status === "FAILED") {
-          // Clear the interval if the task failed
           clearInterval(intervalId)
 
-          // Remove the generating video
-          setGeneratingVideos((prev) => {
-            const updated = prev.filter((video) => video.id !== tempId)
+          setGeneratingVideos((prev: any) => {
+            const updated = prev.filter((video: any) => video.id !== tempId)
 
-            // Update localStorage
             updateLocalStorage(updated)
 
             return updated
@@ -325,17 +349,14 @@ export default function UGCAdCreator() {
 
           console.error("Video generation failed")
         }
-      }, 10000) // Poll every 10 seconds
+      }, 10000)
 
-      // Store the interval ID to clear it if the component unmounts
       return () => clearInterval(intervalId)
     } catch (error) {
       console.error("Error polling video status:", error)
-      // Remove the generating video on error
-      setGeneratingVideos((prev) => {
-        const updated = prev.filter((video) => video.id !== tempId)
+      setGeneratingVideos((prev: any) => {
+        const updated = prev.filter((video: any) => video.id !== tempId)
 
-        // Update localStorage
         updateLocalStorage(updated)
 
         return updated
@@ -347,13 +368,10 @@ export default function UGCAdCreator() {
     getData("get-all-demos-by-id", "videos")
   }, [])
 
-  // Fetch default avatars when component mounts
   useEffect(() => {
     const fetchAvatars = async () => {
       try {
-        // Get JWT token from localStorage or your auth context
         const jwtToken = localStorage.getItem("jwtToken") || "{}"
-        // Get user from localStorage or your auth context
         const user = JSON.parse(localStorage.getItem("user") || "{}")
 
         const res = await fetch(`${baseUrl}/get-all-avatars/`, {
@@ -376,7 +394,6 @@ export default function UGCAdCreator() {
         setAvatars(data.avatars || [])
       } catch (error) {
         console.error("Error fetching avatars:", error)
-        // Set empty avatars array in case of error
         setAvatars([])
       }
     }
@@ -384,13 +401,10 @@ export default function UGCAdCreator() {
     fetchAvatars()
   }, [baseUrl])
 
-  // Fetch uploads avatars when component mounts
   useEffect(() => {
     const fetchAvatarsUploads = async () => {
       try {
-        // Get JWT token from localStorage or your auth context
         const jwtToken = localStorage.getItem("jwtToken") || "{}"
-        // Get user from localStorage or your auth context
         const user = JSON.parse(localStorage.getItem("user") || "{}")
 
         const res = await fetch(`${baseUrl}/get-all-avatars-by-id/`, {
@@ -413,7 +427,6 @@ export default function UGCAdCreator() {
         setAvatarsUploads(data.avatars || [])
       } catch (error) {
         console.error("Error fetching avatars:", error)
-        // Set empty avatars array in case of error
         setAvatarsUploads([])
       }
     }
@@ -421,14 +434,12 @@ export default function UGCAdCreator() {
     fetchAvatarsUploads()
   }, [baseUrl])
 
-  // Handle click to navigate to the next hook
   const goToNextHook = () => {
     if (hooks.length > 0) {
       const nextIndex = (currentHookIndex + 1) % hooks.length
       setCurrentHookIndex(nextIndex)
       setHookText(hooks[nextIndex].text)
     }
-    // Remove the fallback to sample hooks
   }
 
   const goToPreviousHook = () => {
@@ -437,12 +448,9 @@ export default function UGCAdCreator() {
       setCurrentHookIndex(prevIndex)
       setHookText(hooks[prevIndex].text)
     }
-    // Remove the fallback to sample hooks
   }
 
-  // Add this useEffect to persist generating videos state
   useEffect(() => {
-    // Check if there are any videos in "generating" or "pending" status when the component mounts
     const storedGeneratingVideos = localStorage.getItem("generatingVideos")
     console.log("Initial localStorage:", storedGeneratingVideos)
 
@@ -451,24 +459,21 @@ export default function UGCAdCreator() {
         const parsedVideos = JSON.parse(storedGeneratingVideos)
         console.log("Parsed videos from localStorage:", parsedVideos)
 
-        // Filter out any videos that are completed
         const activeGeneratingVideos = parsedVideos.filter(
-          (video) => video.status === "generating" || video.status === "pending",
+          (video: any) => video.status === "generating" || video.status === "pending",
         )
 
         if (activeGeneratingVideos.length > 0) {
           console.log("Restoring active videos:", activeGeneratingVideos)
           setGeneratingVideos(activeGeneratingVideos)
 
-          // Resume polling for each video
-          activeGeneratingVideos.forEach((video) => {
+          activeGeneratingVideos.forEach((video: any) => {
             if (video.task_id) {
               console.log("Resuming polling for task:", video.task_id)
               pollVideoStatus(video.task_id, video.id)
             }
           })
         } else {
-          // If no active videos, clear localStorage
           localStorage.removeItem("generatingVideos")
         }
       } catch (error) {
@@ -478,7 +483,6 @@ export default function UGCAdCreator() {
     }
   }, [])
 
-  // Auto-dismiss error after 5 seconds
   useEffect(() => {
     if (error) {
       const timer = setTimeout(() => {
@@ -489,12 +493,11 @@ export default function UGCAdCreator() {
     }
   }, [error])
 
-  // Debug useEffect to log state changes
   useEffect(() => {
     console.log("Current generatingVideos state:", generatingVideos)
   }, [generatingVideos])
 
-  const deleteVideo = async (videoId) => {
+  const deleteVideo = async (videoId: string) => {
     try {
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
 
@@ -510,7 +513,6 @@ export default function UGCAdCreator() {
         throw new Error("Failed to delete video")
       }
 
-      // Refresh videos after deletion
       getData("get-all-demos-by-id", "videos")
     } catch (error) {
       console.error("Error deleting video:", error)
@@ -518,7 +520,6 @@ export default function UGCAdCreator() {
     }
   }
 
-  // Handle product selection
   const handleProductSelect = (product: Product) => {
     setSelectedProduct(product)
     fetchProductHooks(product.id.toString())
@@ -526,123 +527,133 @@ export default function UGCAdCreator() {
   }
 
   return (
-    <div className="w-full p-4">
-      <h1 className="text-2xl font-semibold text-gray-800 mb-4">Create UGC ads</h1>
+    <>
+      <div className="w-full p-4">
+        <div>
+          {disabledPlan && (
+            <Card className="mx-auto border border-red-500 rounded-2xl p-4 bg-red-50 shadow-md">
+              <p className="text-red-700 font-semibold text-center text-lg">
+                🚫 You have reached your plan limit.
+                Please renew your plan.
+              </p>
+            </Card>
+          )}
+        </div>
+        <h1 className="text-2xl font-semibold text-gray-800 mb-4">Create UGC ads</h1>
 
-      {error && (
-        <Alert variant="destructive" className="mb-4">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+        {error && (
+          <Alert variant="destructive" className="mb-4">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
 
-      <Card className="bg-gray-50 border-gray-200">
-        <CardContent className="p-6 flex flex-col lg:flex-row gap-6">
-          <div className="w-full lg:w-7/12 space-y-6">
-            {/* Hook Section */}
-            <div className="space-y-2">
-              <div className="flex items-center">
-                <span className="font-medium text-gray-800">1. Hook</span>
+        <Card className="bg-gray-50 border-gray-200">
+          <CardContent className="p-6 flex flex-col lg:flex-row gap-6">
+            <div className="w-full lg:w-7/12 space-y-6">
+              {/* Hook Section */}
+              <div className="space-y-2">
+                <div className="flex items-center">
+                  <span className="font-medium text-gray-800">1. Hook</span>
 
-                {/* Product dropdown */}
-                <div className="ml-2">
-                  <Popover open={dropdownOpen} onOpenChange={setDropdownOpen}>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className="h-8 px-3 text-sm flex items-center gap-1"
-                        disabled={isLoadingProducts}
+                  {/* Product dropdown */}
+                  <div className="ml-2">
+                    <Popover open={dropdownOpen} onOpenChange={setDropdownOpen}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className="h-8 px-3 text-sm flex items-center gap-1"
+                          disabled={isLoadingProducts}
+                        >
+                          {isLoadingProducts ? (
+                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-gray-500 border-t-transparent"></div>
+                          ) : selectedProduct ? (
+                            selectedProduct.name
+                          ) : (
+                            "Select product"
+                          )}
+                          <ChevronDown className="h-4 w-4 ml-1" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-[200px] p-0">
+                        <div className="max-h-[300px] overflow-y-auto">
+                          {products.map((product) => (
+                            <button
+                              key={product.id}
+                              className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 ${selectedProduct?.id === product.id ? "bg-blue-50 text-blue-600 font-medium" : ""
+                                }`}
+                              onClick={() => handleProductSelect(product)}
+                            >
+                              {product.name}
+                            </button>
+                          ))}
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+
+                  <span className="ml-auto text-gray-500 text-sm">
+                    {hooks.length > 0 ? `${currentHookIndex + 1}/${hooks.length}` : "0/0"}
+                  </span>
+                </div>
+
+                <div className="relative bg-white rounded-full p-6 shadow-sm">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2">
+                    <button onClick={goToPreviousHook}>
+                      <ChevronLeft className="h-5 w-5 text-gray-400" />
+                    </button>
+                  </div>
+
+                  {/* Editable hook text */}
+                  <input
+                    type="text"
+                    value={hookText}
+                    onChange={(e) => setHookText(e.target.value)}
+                    className="text-center px-8 text-gray-800 bg-transparent w-full focus:outline-none"
+                  />
+
+                  <div className="absolute right-4 top-1/2 -translate-y-1/2">
+                    <button onClick={goToNextHook}>
+                      <ChevronRight className="h-5 w-5 text-gray-400" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Avatar Section */}
+              <div className="space-y-2">
+                <div className="flex items-center">
+                  <span className="font-medium text-blue-500">2. AI avatar</span>
+                </div>
+
+                <Tabs defaultValue="default">
+                  <div className="flex items-center justify-between mb-2">
+                    <TabsList className="bg-transparent h-auto p-0 space-x-4">
+                      <TabsTrigger
+                        value="default"
+                        className="px-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-gray-900 text-gray-500"
                       >
-                        {isLoadingProducts ? (
-                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-gray-500 border-t-transparent"></div>
-                        ) : selectedProduct ? (
-                          selectedProduct.name
-                        ) : (
-                          "Select product"
-                        )}
-                        <ChevronDown className="h-4 w-4 ml-1" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-[200px] p-0">
-                      <div className="max-h-[300px] overflow-y-auto">
-                        {products.map((product) => (
-                          <button
-                            key={product.id}
-                            className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 ${
-                              selectedProduct?.id === product.id ? "bg-blue-50 text-blue-600 font-medium" : ""
-                            }`}
-                            onClick={() => handleProductSelect(product)}
-                          >
-                            {product.name}
-                          </button>
-                        ))}
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-                </div>
+                        Default
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="my-ugc"
+                        className="px-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-gray-900 text-gray-500"
+                      >
+                        My UGC
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="uploads"
+                        className="px-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-gray-900 text-gray-500"
+                      >
+                        Uploads
+                      </TabsTrigger>
+                    </TabsList>
+                  </div>
 
-                <span className="ml-auto text-gray-500 text-sm">
-                  {hooks.length > 0 ? `${currentHookIndex + 1}/${hooks.length}` : "0/0"}
-                </span>
-              </div>
-
-              <div className="relative bg-white rounded-full p-6 shadow-sm">
-                <div className="absolute left-4 top-1/2 -translate-y-1/2">
-                  <button onClick={goToPreviousHook}>
-                    <ChevronLeft className="h-5 w-5 text-gray-400" />
-                  </button>
-                </div>
-
-                {/* Editable hook text */}
-                <input
-                  type="text"
-                  value={hookText}
-                  onChange={(e) => setHookText(e.target.value)}
-                  className="text-center px-8 text-gray-800 bg-transparent w-full focus:outline-none"
-                />
-
-                <div className="absolute right-4 top-1/2 -translate-y-1/2">
-                  <button onClick={goToNextHook}>
-                    <ChevronRight className="h-5 w-5 text-gray-400" />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Avatar Section */}
-            <div className="space-y-2">
-              <div className="flex items-center">
-                <span className="font-medium text-blue-500">2. AI avatar</span>
-              </div>
-
-              <Tabs defaultValue="default">
-                <div className="flex items-center justify-between mb-2">
-                  <TabsList className="bg-transparent h-auto p-0 space-x-4">
-                    <TabsTrigger
-                      value="default"
-                      className="px-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-gray-900 text-gray-500"
-                    >
-                      Default
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="my-ugc"
-                      className="px-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-gray-900 text-gray-500"
-                    >
-                      My UGC
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="uploads"
-                      className="px-0 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-gray-900 text-gray-500"
-                    >
-                      Uploads
-                    </TabsTrigger>
-                  </TabsList>
-                </div>
-
-                <TabsContent value="default" className="mt-0">
-                  <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
-                    {avatars.length > 0
-                      ? avatars.map((avatar, index) => (
+                  <TabsContent value="default" className="mt-0">
+                    <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
+                      {avatars.length > 0
+                        ? avatars.map((avatar, index) => (
                           <button
                             key={index}
                             className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
@@ -669,23 +680,23 @@ export default function UGCAdCreator() {
                             )}
                           </button>
                         ))
-                      : // Show loading placeholders
+                        : // Show loading placeholders
                         Array.from({ length: 40 }).map((_, index) => (
                           <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
                         ))}
-                  </div>
-                </TabsContent>
+                    </div>
+                  </TabsContent>
 
-                <TabsContent value="my-ugc" className="mt-0">
-                  <div className="h-[400px] flex items-center justify-center text-gray-500">
-                    Your UGC avatars will appear here
-                  </div>
-                </TabsContent>
+                  <TabsContent value="my-ugc" className="mt-0">
+                    <div className="h-[400px] flex items-center justify-center text-gray-500">
+                      Your UGC avatars will appear here
+                    </div>
+                  </TabsContent>
 
-                <TabsContent value="uploads" className="mt-0">
-                  <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
-                    {avatarsuploads.length > 0
-                      ? avatarsuploads.map((avatar, index) => (
+                  <TabsContent value="uploads" className="mt-0">
+                    <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
+                      {avatarsuploads.length > 0
+                        ? avatarsuploads.map((avatar, index) => (
                           <button
                             key={index}
                             className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
@@ -712,333 +723,318 @@ export default function UGCAdCreator() {
                             )}
                           </button>
                         ))
-                      : // Show loading placeholders
+                        : // Show loading placeholders
                         Array.from({ length: 40 }).map((_, index) => (
                           <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
                         ))}
-                  </div>
-                </TabsContent>
-              </Tabs>
-            </div>
-
-            {/* Demos Section */}
-            <div className="space-y-2">
-              <div className="flex items-center">
-                <span className="font-medium text-gray-800">3. Demos</span>
+                    </div>
+                  </TabsContent>
+                </Tabs>
               </div>
 
-              <div className="flex gap-2 overflow-x-auto pb-2 pt-2">
-                <button
-                  className="w-14 h-24 bg-gray-300 rounded-lg flex flex-col items-center justify-center"
-                  onClick={() => setSelectedDemo(0)}
-                >
-                  <X className="h-4 w-4 text-gray-500" />
-                  <span className="text-xs text-gray-500 mt-1 block">None</span>
-                </button>
+              {/* Demos Section */}
+              <div className="space-y-2">
+                <div className="flex items-center">
+                  <span className="font-medium text-gray-800">3. Demos</span>
+                </div>
 
-                {isLoading ? (
-                  // Show loading placeholders
-                  Array.from({ length: 6 }).map((_, index) => (
-                    <div key={index} className="w-14 h-24 bg-gray-300 rounded-lg animate-pulse" />
-                  ))
-                ) : demos.length > 0 ? (
-                  // Show fetched demos
-                  demos.map((demo, index) => (
-                    <button
-                      key={demo.id || index}
-                      className={`w-14 h-24 bg-gray-300 rounded-lg overflow-hidden ${
-                        selectedDemo === index + 1 ? "ring-2 ring-blue-500" : ""
-                      }`}
-                      onClick={() => setSelectedDemo(index + 1)}
-                    >
-                      <div className="w-full h-full flex items-center justify-center relative">
-                        {/* Video element for thumbnail */}
+                <div className="flex gap-2 overflow-x-auto pb-2 pt-2">
+                  <button
+                    className="w-14 h-24 bg-gray-300 rounded-lg flex flex-col items-center justify-center"
+                    onClick={() => setSelectedDemo(0)}
+                  >
+                    <X className="h-4 w-4 text-gray-500" />
+                    <span className="text-xs text-gray-500 mt-1 block">None</span>
+                  </button>
+
+                  {isLoading ? (
+                    Array.from({ length: 6 }).map((_, index) => (
+                      <div key={index} className="w-14 h-24 bg-gray-300 rounded-lg animate-pulse" />
+                    ))
+                  ) : demos.length > 0 ? (
+                    demos.map((demo, index) => (
+                      <button
+                        key={demo.id || index}
+                        className={`w-14 h-24 bg-gray-300 rounded-lg overflow-hidden ${selectedDemo === index + 1 ? "ring-2 ring-blue-500" : ""
+                          }`}
+                        onClick={() => setSelectedDemo(index + 1)}
+                      >
+                        <div className="w-full h-full flex items-center justify-center relative">
+                          {/* Video element for thumbnail */}
+                          <video
+                            ref={(el) => {
+                              if (el) videoRefs.current[index] = el
+                            }}
+                            src={demo.url}
+                            className="w-full h-full object-cover"
+                            muted
+                            playsInline
+                            onLoadedData={(e) => {
+                              e.currentTarget.currentTime = 0.5
+                            }}
+                          />
+                        </div>
+                      </button>
+                    ))
+                  ) : (
+                    <div className="w-full flex items-center justify-center text-gray-500 py-4">
+                      No demos found. Add some demos to get started.
+                    </div>
+                  )}
+
+                  <button
+                    onClick={handleClick}
+                    className="w-14 h-24 bg-gray-300 rounded-lg flex items-center justify-center"
+                  >
+                    <Plus className="h-4 w-4 text-gray-500" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Preview Section */}
+            <div className="w-full lg:w-5/12 flex flex-col gap-4">
+              <div className="relative bg-gray-200 rounded-lg overflow-hidden h-[700px]">
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="w-[350px] h-[700px] bg-gray-800 relative overflow-hidden">
+                    {avatars.length > 0 && selectedAvatar >= 0 && avatars[selectedAvatar] ? (
+                      // Check if the selected avatar is a video file
+                      avatars[selectedAvatar].url ? (
                         <video
-                          ref={(el) => {
-                            if (el) videoRefs.current[index] = el
-                          }}
-                          src={demo.url}
+                          src={avatars[selectedAvatar].url || "/placeholder-video.mp4"}
+                          alt="Preview"
+                          width={350}
+                          height={700}
                           className="w-full h-full object-cover"
                           muted
+                          loop
                           playsInline
-                          onLoadedData={(e) => {
-                            // Set the current time to 0.5 seconds to get a good thumbnail frame
-                            e.currentTarget.currentTime = 0.5
-                          }}
+                          autoPlay // Ensures the video plays automatically
                         />
-                      </div>
-                    </button>
-                  ))
-                ) : (
-                  // No demos found message
-                  <div className="w-full flex items-center justify-center text-gray-500 py-4">
-                    No demos found. Add some demos to get started.
-                  </div>
-                )}
-
-                <button
-                  onClick={handleClick}
-                  className="w-14 h-24 bg-gray-300 rounded-lg flex items-center justify-center"
-                >
-                  <Plus className="h-4 w-4 text-gray-500" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Preview Section */}
-          <div className="w-full lg:w-5/12 flex flex-col gap-4">
-            <div className="relative bg-gray-200 rounded-lg overflow-hidden h-[700px]">
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="w-[350px] h-[700px] bg-gray-800 relative overflow-hidden">
-                  {avatars.length > 0 && selectedAvatar >= 0 && avatars[selectedAvatar] ? (
-                    // Check if the selected avatar is a video file
-                    avatars[selectedAvatar].url ? (
-                      <video
-                        src={avatars[selectedAvatar].url || "/placeholder-video.mp4"}
-                        alt="Preview"
-                        width={350}
-                        height={700}
-                        className="w-full h-full object-cover"
-                        muted
-                        loop
-                        playsInline
-                        autoPlay // Ensures the video plays automatically
-                      />
+                      ) : (
+                        <Image
+                          src={avatars[selectedAvatar].url || "/placeholder.svg?height=700&width=350"}
+                          alt="Preview"
+                          width={350}
+                          height={700}
+                          className="w-full h-full object-cover"
+                        />
+                      )
                     ) : (
+                      // Fallback placeholder image for avatars
                       <Image
-                        src={avatars[selectedAvatar].url || "/placeholder.svg?height=700&width=350"}
+                        src="/placeholder.svg?height=700&width=350"
                         alt="Preview"
                         width={350}
                         height={700}
                         className="w-full h-full object-cover"
                       />
-                    )
-                  ) : (
-                    // Fallback placeholder image for avatars
-                    <Image
-                      src="/placeholder.svg?height=700&width=350"
-                      alt="Preview"
-                      width={350}
-                      height={700}
-                      className="w-full h-full object-cover"
-                    />
-                  )}
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="text-center text-white p-4 max-w-[320px]">
-                      <p
-                        className="text-1xl font-bold"
-                        style={{
-                          textShadow: `
+                    )}
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <div className="text-center text-white p-4 max-w-[320px]">
+                        <p
+                          className="text-1xl font-bold"
+                          style={{
+                            textShadow: `
                             -1px -1px 0 #000,
                             1px -1px 0 #000,
                             -1px  1px 0 #000,
                             1px  1px 0 #000
                             `,
-                        }}
-                      >
-                        {hookText}
-                      </p>
+                          }}
+                        >
+                          {hookText}
+                        </p>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
-                    <div className="w-8 h-8 bg-white/80 rounded-md flex items-center justify-center">
-                      <span className="text-xs">🔊</span>
-                    </div>
-                    <div className="w-8 h-8 bg-white/80 rounded-md flex items-center justify-center">
-                      <span className="text-xs">≡</span>
-                    </div>
-                    <div className="w-8 h-8 bg-white/80 rounded-md flex items-center justify-center">
-                      <span className="text-xs">👤</span>
+                    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
+                      <div className="w-8 h-8 bg-white/80 rounded-md flex items-center justify-center">
+                        <span className="text-xs">🔊</span>
+                      </div>
+                      <div className="w-8 h-8 bg-white/80 rounded-md flex items-center justify-center">
+                        <span className="text-xs">≡</span>
+                      </div>
+                      <div className="w-8 h-8 bg-white/80 rounded-md flex items-center justify-center">
+                        <span className="text-xs">👤</span>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
-            <Button
-              className="bg-orange-500 hover:bg-orange-600 text-white py-2 rounded-md w-full"
-              disabled={hasPendingVideo()}
-              onClick={async () => {
-                // Check if there's already a video in PENDING state
-                if (hasPendingVideo()) {
-                  setError("There is already one video in generation. Try again later!")
-                  return
-                }
+              <Button
+                className="bg-orange-500 hover:bg-orange-600 text-white py-2 rounded-md w-full"
+                disabled={hasPendingVideo() || disabledPlan}
+                onClick={async () => {
+                  // Check if there's already a video in PENDING state
+                  if (hasPendingVideo()) {
+                    setError("There is already one video in generation. Try again later!")
+                    return
+                  }
 
-                // Generate a temporary ID for tracking this video generation
-                const tempId = `temp-${Date.now()}`
-                try {
-                  const jwtToken = localStorage.getItem("jwtToken") || "{}"
-                  const user = JSON.parse(localStorage.getItem("user") || "{}")
+                  // Generate a temporary ID for tracking this video generation
+                  const tempId = `temp-${Date.now()}`
+                  try {
+                    const jwtToken = localStorage.getItem("jwtToken") || "{}"
+                    const user = JSON.parse(localStorage.getItem("user") || "{}")
 
-                  // Add to generating videos with status "generating" initially
-                  setGeneratingVideos((prev) => {
-                    const updated = [
-                      ...prev,
-                      {
-                        id: tempId,
-                        status: "generating",
+                    // Add to generating videos with status "generating" initially
+                    setGeneratingVideos((prev) => {
+                      const updated = [
+                        ...prev,
+                        {
+                          id: tempId,
+                          status: "generating",
+                        },
+                      ]
+
+                      updateLocalStorage(updated)
+
+                      return updated
+                    })
+
+                    const res = await fetch(`${baseUrl}/create-video/`, {
+                      method: "POST",
+                      headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${jwtToken}`,
                       },
-                    ]
+                      body: JSON.stringify({
+                        email: user?.user?.email,
+                        hook: hookText,
+                        avatar_url: avatars[selectedAvatar]?.url || "",
+                        demo_url: demos[selectedDemo - 1]?.url || "",
+                      }),
+                    })
 
-                    // Update localStorage
-                    updateLocalStorage(updated)
+                    if (res.status === 429) {
+                      const errorData = await res.json()
+                      setError(errorData.error || "There is already one video in generation. Try again later!")
 
-                    return updated
-                  })
+                      setGeneratingVideos((prev) => {
+                        const updated = prev.filter((video) => video.id !== tempId)
+                        updateLocalStorage(updated)
+                        return updated
+                      })
 
-                  const res = await fetch(`${baseUrl}/create-video/`, {
-                    method: "POST",
-                    headers: {
-                      "Content-Type": "application/json",
-                      Authorization: `Bearer ${jwtToken}`,
-                    },
-                    body: JSON.stringify({
-                      email: user?.user?.email,
-                      hook: hookText,
-                      avatar_url: avatars[selectedAvatar]?.url || "",
-                      demo_url: demos[selectedDemo - 1]?.url || "",
-                    }),
-                  })
+                      return
+                    }
 
-                  if (res.status === 429) {
-                    // Handle the 429 status code
-                    const errorData = await res.json()
-                    setError(errorData.error || "There is already one video in generation. Try again later!")
+                    if (!res.ok) {
+                      const errorData = await res.json()
 
-                    // Remove the generating video since it failed
+                      setGeneratingVideos((prev) => {
+                        const updated = prev.filter((video) => video.id !== tempId)
+                        updateLocalStorage(updated)
+                        return updated
+                      })
+
+                      setError(errorData.error || "Failed to create video. Please try again.")
+                      return
+                    }
+
+                    const data = await res.json()
+                    console.log("Video creation response:", data)
+
+                    if (data.task_id) {
+                      setGeneratingVideos((prev) => {
+                        const updated = prev.map((video) =>
+                          video.id === tempId ? { ...video, task_id: data.task_id } : video,
+                        )
+
+                        updateLocalStorage(updated)
+
+                        return updated
+                      })
+
+                      pollVideoStatus(data.task_id, tempId)
+                    }
+                  } catch (error) {
+                    console.error("Error creating video:", error)
                     setGeneratingVideos((prev) => {
                       const updated = prev.filter((video) => video.id !== tempId)
-                      updateLocalStorage(updated)
-                      return updated
-                    })
 
-                    return
-                  }
-
-                  if (!res.ok) {
-                    const errorData = await res.json()
-
-                    // Remove the generating video since it failed
-                    setGeneratingVideos((prev) => {
-                      const updated = prev.filter((video) => video.id !== tempId)
-                      updateLocalStorage(updated)
-                      return updated
-                    })
-
-                    // Set error message
-                    setError(errorData.error || "Failed to create video. Please try again.")
-                    return
-                  }
-
-                  const data = await res.json()
-                  console.log("Video creation response:", data)
-
-                  // Start polling for video status
-                  if (data.task_id) {
-                    // Update the generating video with the task_id
-                    setGeneratingVideos((prev) => {
-                      const updated = prev.map((video) =>
-                        video.id === tempId ? { ...video, task_id: data.task_id } : video,
-                      )
-
-                      // Update localStorage
                       updateLocalStorage(updated)
 
                       return updated
                     })
 
-                    pollVideoStatus(data.task_id, tempId)
+                    setError("Failed to create video. Please try again later.")
                   }
-                } catch (error) {
-                  console.error("Error creating video:", error)
-                  // Remove the generating video on error
-                  setGeneratingVideos((prev) => {
-                    const updated = prev.filter((video) => video.id !== tempId)
+                }}
+              >
+                Create
+              </Button>
+              {hasPendingVideo() && (
+                <p className="text-sm text-orange-600 text-center">
+                  Please wait for the current video to finish processing before creating a new one.
+                </p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+        <div className="mb-4 flex items-center justify-between mt-5">
+          <h2 className="text-2xl font-semibold text-gray-800 mb-4">
+            My Videos<span className="text-gray-500">({demovideos.length + generatingVideos.length})</span>
+          </h2>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          {/* Videos being generated */}
+          {generatingVideos.map((video) => (
+            <div key={video.id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+              {video.status === "completed" && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    deleteVideo(video.id)
+                  }}
+                  className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
+                >
+                  <Trash2 className="h-4 w-4 text-white" />
+                </button>
+              )}
+              {video.status === "generating" ? (
+                <div className="w-full h-full flex flex-col items-center justify-center p-4">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mb-2"></div>
+                  <p className="text-sm text-center text-gray-600">Generating video...</p>
+                </div>
+              ) : video.status === "pending" ? (
+                <div className="w-full h-full flex flex-col items-center justify-center p-4">
+                  <div className="animate-pulse rounded-full h-12 w-12 bg-orange-500 mb-2"></div>
+                  <p className="text-sm text-center text-gray-600">Video processing...</p>
+                </div>
+              ) : video.status === "completed" && video.url ? (
+                <video
+                  src={video.url}
+                  controls
+                  className="w-full h-full object-cover"
+                  key={`video-${video.id}`} // Force re-render when URL changes
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center">
+                  <p className="text-sm text-center text-gray-600">Unknown status: {video.status}</p>
+                </div>
+              )}
+            </div>
+          ))}
 
-                    // Update localStorage
-                    updateLocalStorage(updated)
-
-                    return updated
-                  })
-
-                  // Set error message
-                  setError("Failed to create video. Please try again later.")
-                }
-              }}
-            >
-              Create
-            </Button>
-            {hasPendingVideo() && (
-              <p className="text-sm text-orange-600 text-center">
-                Please wait for the current video to finish processing before creating a new one.
-              </p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-      <div className="mb-4 flex items-center justify-between mt-5">
-        <h2 className="text-2xl font-semibold text-gray-800 mb-4">
-          My Videos<span className="text-gray-500">({demovideos.length + generatingVideos.length})</span>
-        </h2>
-      </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        {/* Videos being generated */}
-        {generatingVideos.map((video) => (
-          <div key={video.id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
-            {video.status === "completed" && (
+          {/* Existing videos */}
+          {demovideos.map(({ id, url }) => (
+            <div key={id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
               <button
                 onClick={(e) => {
                   e.stopPropagation()
-                  deleteVideo(video.id)
+                  deleteVideo(id)
                 }}
                 className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
               >
                 <Trash2 className="h-4 w-4 text-white" />
               </button>
-            )}
-            {video.status === "generating" ? (
-              <div className="w-full h-full flex flex-col items-center justify-center p-4">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mb-2"></div>
-                <p className="text-sm text-center text-gray-600">Generating video...</p>
-              </div>
-            ) : video.status === "pending" ? (
-              <div className="w-full h-full flex flex-col items-center justify-center p-4">
-                <div className="animate-pulse rounded-full h-12 w-12 bg-orange-500 mb-2"></div>
-                <p className="text-sm text-center text-gray-600">Video processing...</p>
-              </div>
-            ) : video.status === "completed" && video.url ? (
-              <video
-                src={video.url}
-                controls
-                className="w-full h-full object-cover"
-                key={`video-${video.id}`} // Force re-render when URL changes
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center">
-                <p className="text-sm text-center text-gray-600">Unknown status: {video.status}</p>
-              </div>
-            )}
-          </div>
-        ))}
-
-        {/* Existing videos */}
-        {demovideos.map(({ id, url }) => (
-          <div key={id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
-            <button
-              onClick={(e) => {
-                e.stopPropagation()
-                deleteVideo(id)
-              }}
-              className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
-            >
-              <Trash2 className="h-4 w-4 text-white" />
-            </button>
-            <video src={url} controls className="w-full h-full object-cover" />
-          </div>
-        ))}
+              <video src={url} controls className="w-full h-full object-cover" />
+            </div>
+          ))}
+        </div>
       </div>
-    </div>
+    </>
   )
 }

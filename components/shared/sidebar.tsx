@@ -23,10 +23,31 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PlanModal } from "./plan-modal";
 
+interface Plan {
+  id: string;
+  avatars: number;
+  campaigns: number;
+  videos: number;
+  end_date: string;
+  payment_method: string;
+  plan: number;
+  plan_amount: string;
+  plan_interval: string;
+  plan_name: string;
+  start_date: string;
+  status: string;
+  stripe_customer_id: string;
+  stripe_price_id: string;
+  stripe_subscription_id: string;
+  user: number;
+}
+
 const Sidebar: React.FC = () => {
   const [activeItem, setActiveItem] = useState("home");
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showPlanModal, setShowPlanModal] = useState(false);
+  const [userPlan, setUserPlan] = useState<Plan | null>(null);
+  const [remainingDays, setRemainingDays] = useState(0);
   interface User {
     user: {
       email: string;
@@ -40,11 +61,50 @@ const Sidebar: React.FC = () => {
   };
 
   useEffect(() => {
-    const user = localStorage.getItem("user");
-    if (user) {
-      setUser(JSON.parse(user));
+    const userStr = localStorage.getItem("user");
+    const jwtToken = localStorage.getItem("jwtToken");
+    if (userStr) {
+      setUser(JSON.parse(userStr));
     }
+
+    const getCurrentPlan = async () => {
+      try {
+        const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+        const userData = JSON.parse(userStr || "{}");
+        const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${jwtToken}`
+          },
+          body: JSON.stringify({
+            email: userData?.user?.email,
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        const data = await res.json();
+        setUserPlan(data.user_plan);
+      } catch (err) {
+        console.error("Error fetching current plan", err);
+      }
+    };
+    getCurrentPlan();
   }, []);
+
+  useEffect(() => {
+    if (userPlan) {
+      setRemainingDays(getRemainingDays());
+    }
+  }, [userPlan]);
+
+  const getRemainingDays = () => {
+    console.log("userPlan", userPlan);
+    const endDate = new Date(userPlan?.end_date || "");
+    const today = new Date();
+    const diffTime = Math.abs(endDate.getTime() - today.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
+  };
 
   return (
     <>
@@ -179,9 +239,9 @@ const Sidebar: React.FC = () => {
           <div className="p-3 text-xs">
             <div className="bg-white rounded-md p-3 border border-gray-200">
               <div className="flex justify-between mb-1">
-                <span className="text-gray-700">53 videos remaining</span>
+                <span className="text-gray-700">{userPlan?.videos} videos remaining</span>
               </div>
-              <div className="text-gray-500 mb-2">Resets in 12 days</div>
+              <div className="text-gray-500 mb-2">Resets in {remainingDays} days</div>
               <div className="h-1 w-full bg-gray-200 rounded-full mb-3">
                 <div className="h-1 bg-blue-500 rounded-full w-1/3"></div>
               </div>
