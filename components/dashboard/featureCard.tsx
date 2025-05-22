@@ -1,5 +1,6 @@
 import { Video, User, Zap, ImageIcon } from "lucide-react";
 import { ReactNode } from "react";
+import Link from "next/link";
 
 type IconType = "video" | "user" | "zap" | "image";
 
@@ -7,6 +8,7 @@ interface FeatureCardProps {
   icon: IconType;
   title: string;
   description: string;
+  href: string;
 }
 
 const iconMap: Record<IconType, ReactNode> = {
@@ -23,14 +25,17 @@ const bgMap: Record<IconType, string> = {
   image: "bg-green-100",
 };
 
-export default function FeatureCard({ icon, title, description }: FeatureCardProps) {
+export default function FeatureCard({ icon, title, description, href }: FeatureCardProps) {
   return (
-    <div className="bg-white rounded-xl p-6 shadow-lg border">
+    <Link
+      href={href}
+      className="block bg-white rounded-xl p-6 shadow-lg border hover:shadow-xl transition"
+    >
       <div className={`w-8 h-8 ${bgMap[icon]} rounded-lg flex items-center justify-center mb-16`}>
         {iconMap[icon]}
       </div>
       <h3 className="font-bold text-lg mb-2">{title}</h3>
       <p className="text-gray-600 text-sm">{description}</p>
-    </div>
+    </Link>
   );
 }
