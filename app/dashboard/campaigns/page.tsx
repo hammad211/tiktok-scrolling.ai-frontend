@@ -103,7 +103,11 @@ export default function CampaignsPage() {
                           : "bg-gray-200 text-gray-700"
                       }`}
                     >
-                      RUNNING
+                      {campaign.status === "SUCCEEDED" || campaign.status === "RUNNING"
+                        ? "RUNNING"
+                        : campaign.status === "PAUSED"
+                        ? "PAUSED"
+                        : "PENDING"}
                     </div>
                   </div>
                   <p className="text-sm text-muted-foreground">

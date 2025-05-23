@@ -445,32 +445,46 @@ export default function CampaignPage() {
           <div className="text-center py-8 text-red-500">{error}</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {demoVideos.length === 0 && generatingVideos.length === 0 ? (
-              <div className="col-span-full text-center py-8 text-gray-500">No videos found</div>
+            {campaign?.status === "PENDING" ? (
+              <Card className="overflow-hidden">
+                <div className="relative aspect-[9/16] bg-gray-100 flex items-center justify-center">
+                  <div className="text-center p-4">
+                    <svg
+                      className="mx-auto mb-2 animate-spin h-6 w-6 text-gray-500"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <circle
+                        className="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                      ></circle>
+                      <path
+                        className="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z"
+                      ></path>
+                    </svg>
+                    <p className="text-sm text-gray-600">Video Generating...</p>
+                  </div>
+                </div>
+              </Card>
+            ) : campaign?.url ? (
+              <Card className="overflow-hidden">
+                <div className="relative aspect-[9/16] bg-gray-100">
+                  <video
+                    src={campaign.url}
+                    controls
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              </Card>
             ) : (
-              <>
-                {demoVideos.map((video) => (
-                  <Card key={video.id} className="overflow-hidden">
-                    <div className="relative aspect-[9/16] bg-gray-100">
-                      <video
-                        src={video.url}
-                        controls
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  </Card>
-                ))}
-                {generatingVideos.map((video) => (
-                  <Card key={video.id} className="overflow-hidden">
-                    <div className="relative aspect-[9/16] bg-gray-100 flex items-center justify-center">
-                      <div className="text-center p-4">
-                        <Clock className="mx-auto mb-2 animate-spin" />
-                        <p>{video.status === "generating" ? "Generating..." : "Pending..."}</p>
-                      </div>
-                    </div>
-                  </Card>
-                ))}
-              </>
+              <div className="col-span-full text-center py-8 text-gray-500">No video found</div>
             )}
           </div>
         )}

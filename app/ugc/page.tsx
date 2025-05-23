@@ -836,7 +836,30 @@ export default function UGCAdCreator() {
                             `,
                           }}
                         >
-                          {hookText}
+                          {hookText
+                          .split(" ")
+                          .reduce((acc: string[], word) => {
+                            const lastLine = acc[acc.length - 1] || "";
+                            if ((lastLine + " " + word).trim().length <= 30) {
+                              acc[acc.length - 1] = (lastLine + " " + word).trim();
+                            } else {
+                              acc.push(word);
+                            }
+                            return acc;
+                          }, [""])
+                          .map((line, idx) => (
+                            <p key={idx} className="text-1xl font-bold" style={{
+                              textShadow: `
+                                -1px -1px 0 #000,
+                                1px -1px 0 #000,
+                                -1px  1px 0 #000,
+                                1px  1px 0 #000
+                              `
+                            }}>
+                              {line}
+                            </p>
+                          ))}
+
                         </p>
                       </div>
                     </div>
