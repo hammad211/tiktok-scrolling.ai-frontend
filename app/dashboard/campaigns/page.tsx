@@ -9,7 +9,8 @@ interface Campaign {
   id: string
   name: string
   next_video_interval: string
-  status: "RUNNING" | "PAUSED" | "COMPLETED" | "SUCCEEDED"
+  status: "RUNNING" | "PAUSED" | "COMPLETED" | "SUCCEEDED" | "PENDING"
+  task_id: string // Make sure we have taskId for status checking
 }
 
 export default function CampaignsPage() {
@@ -24,6 +25,40 @@ export default function CampaignsPage() {
   useEffect(() => {
     fetchCampaigns()
   }, [])
+
+  // Set up polling for pending campaigns
+  useEffect(() => {
+    // Only poll if we have campaigns and we're not loading
+    if (campaigns.length === 0 || isLoading) return
+
+    console.log("Setting up polling for pending campaigns")
+
+    // Create polling interval
+    const intervalId = setInterval(() => {
+      // Get all pending campaigns
+      const pendingCampaigns = campaigns.filter((campaign) => campaign.status === "PENDING")
+
+      if (pendingCampaigns.length === 0) {
+        console.log("No pending campaigns to check")
+        return
+      }
+
+      console.log(`Checking status for ${pendingCampaigns.length} pending campaigns`)
+
+      // Check status for each pending campaign
+      pendingCampaigns.forEach((campaign) => {
+        // Use campaign.id as taskId if no explicit taskId is available
+        const taskId = campaign.task_id
+        checkCampaignStatus(taskId, campaign.id)
+      })
+    }, 10000) // Poll every 10 seconds
+
+    // Clean up interval on unmount
+    return () => {
+      console.log("Cleaning up polling interval")
+      clearInterval(intervalId)
+    }
+  }, [campaigns, isLoading])
 
   const fetchCampaigns = async () => {
     const tokenuser = JSON.parse(user || "{}")
@@ -58,6 +93,38 @@ export default function CampaignsPage() {
     }
   }
 
+  const checkCampaignStatus = async (taskId: string, campaignId: string) => {
+    console.log(`Checking status for campaign ${campaignId} with taskId ${taskId}`)
+
+    try {
+      const statusRes = await fetch(`${baseUrl}/check-campaign-video-status/${taskId}/`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${jwtToken}`,
+        },
+      })
+
+      if (!statusRes.ok) {
+        console.error(`Failed to check status for campaign ${campaignId}: ${statusRes.status}`)
+        return
+      }
+
+      const statusData = await statusRes.json()
+      console.log(`Status update for campaign ${campaignId}:`, statusData)
+
+      // Only update if the status has changed
+      setCampaigns((prevCampaigns) =>
+        prevCampaigns.map((campaign) =>
+          campaign.id === campaignId && campaign.status !== statusData.status
+            ? { ...campaign, status: statusData.status }
+            : campaign,
+        ),
+      )
+    } catch (err) {
+      console.error(`Error checking status for campaign ${taskId}:`, err)
+    }
+  }
+
   const navigateToCreateCampaign = () => {
     router.push("/dashboard/create/campaign")
   }
@@ -74,11 +141,7 @@ export default function CampaignsPage() {
         <HelpCircle className="ml-2 h-5 w-5 text-muted-foreground" />
       </div>
 
-      {error && (
-        <div className="bg-destructive/15 text-destructive p-4 rounded-md mb-6">
-          {error}
-        </div>
-      )}
+      {error && <div className="bg-destructive/15 text-destructive p-4 rounded-md mb-6">{error}</div>}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {isLoading ? (
@@ -100,19 +163,21 @@ export default function CampaignsPage() {
                       className={`px-3 py-1 rounded-full text-xs font-medium ${
                         campaign.status === "SUCCEEDED" || campaign.status === "RUNNING"
                           ? "bg-green-500 text-white"
-                          : "bg-gray-200 text-gray-700"
+                          : campaign.status === "PENDING"
+                            ? "bg-yellow-500 text-white"
+                            : "bg-gray-200 text-gray-700"
                       }`}
                     >
                       {campaign.status === "SUCCEEDED" || campaign.status === "RUNNING"
                         ? "RUNNING"
                         : campaign.status === "PAUSED"
-                        ? "PAUSED"
-                        : "PENDING"}
+                          ? "PAUSED"
+                          : campaign.status === "PENDING"
+                            ? "PENDING"
+                            : campaign.status}
                     </div>
                   </div>
-                  <p className="text-sm text-muted-foreground">
-                    Next video in {campaign.next_video_interval} minutes
-                  </p>
+                  <p className="text-sm text-muted-foreground">Next video in {campaign.next_video_interval} minutes</p>
                   <div className="mt-4 bg-muted rounded-md h-48 flex items-center justify-center">
                     <p className="text-sm text-muted-foreground">
                       Next video in {campaign.next_video_interval} minutes
