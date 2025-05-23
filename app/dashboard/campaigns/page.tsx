@@ -9,7 +9,7 @@ interface Campaign {
   id: string
   name: string
   next_video_interval: string
-  status: "RUNNING" | "PAUSED" | "COMPLETED"
+  status: "RUNNING" | "PAUSED" | "COMPLETED" | "SUCCEEDED"
 }
 
 export default function CampaignsPage() {
@@ -98,12 +98,12 @@ export default function CampaignsPage() {
                     <h2 className="text-xl font-bold">{campaign.name}</h2>
                     <div
                       className={`px-3 py-1 rounded-full text-xs font-medium ${
-                        campaign.status === "RUNNING"
+                        campaign.status === "SUCCEEDED" || campaign.status === "RUNNING"
                           ? "bg-green-500 text-white"
                           : "bg-gray-200 text-gray-700"
                       }`}
                     >
-                      {campaign.status}
+                      RUNNING
                     </div>
                   </div>
                   <p className="text-sm text-muted-foreground">
