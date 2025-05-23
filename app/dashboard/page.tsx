@@ -91,16 +91,14 @@ export default function Page() {
 
   return (
     <div className="flex flex-col items-center w-full">
-      <div className="bg-black rounded-md p-2 mt-4">
+      <div className="rounded-md p-2 mt-4">
         <img
-          src="/logo.svg"
+          src="/logo.png"
           alt="ScrollerAI Logo"
-          width={48}
-          height={48}
-          className="invert"
+          width={250}
+          height={68}
         />
       </div>
-      <h1 className="mt-4 text-xl font-bold">Welcome to ScrollerAI</h1>
       <div className="w-5/12 justify-center">
         <FeatureCardGrid />
         <div className="mt-6 mb-12 px-4">

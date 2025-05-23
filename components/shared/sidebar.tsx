@@ -110,18 +110,13 @@ const Sidebar: React.FC = () => {
     <>
       <aside className="w-[250px] min-h-screen bg-[#f5f5f3] border-r border-gray-200 fixed top-0 left-0 flex flex-col">
         <div className="p-4 flex items-center">
-          <ChevronLeft className="mr-2" size={18} />
-          <div className="flex items-center">
-            <div className="bg-black rounded-md w-6 h-6 flex items-center justify-center mr-2">
-              <img
-                src="/logo.svg"
-                alt="ScrollerAI Logo"
-                width={48}
-                height={48}
-                className="invert"
-              />
-            </div>
-            <span className="font-medium text-sm">ScrollerAI</span>
+          <div className="rounded-md p-1 mt-2">
+            <img
+              src="/logo.png"
+              alt="ScrollerAI Logo"
+              width={100}
+              height={68}
+            />
           </div>
         </div>
 
