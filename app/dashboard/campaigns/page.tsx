@@ -177,10 +177,10 @@ export default function CampaignsPage() {
                             : campaign.status}
                     </div>
                   </div>
-                  <p className="text-sm text-muted-foreground">Next video in {campaign.next_video_interval} minutes</p>
+                  <p className="text-sm text-muted-foreground">Next video in minutes</p>
                   <div className="mt-4 bg-muted rounded-md h-48 flex items-center justify-center">
                     <p className="text-sm text-muted-foreground">
-                      Next video in {campaign.next_video_interval} minutes
+                      Next video in minutes
                     </p>
                   </div>
                 </div>
