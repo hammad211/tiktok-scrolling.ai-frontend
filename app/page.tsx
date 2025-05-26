@@ -8,17 +8,13 @@ export default function Home() {
     <div className="min-h-screen bg-white">
       {/* Header */}
       <header className="container mx-auto px-4 py-6 flex justify-between items-center">
-        <div className="flex items-center">
-          <div className="bg-black rounded-md p-2 mr-2">
-            <Image
-              src="/placeholder.svg?height=24&width=24"
-              alt="ScrollerAI Logo"
-              width={24}
-              height={24}
-              className="invert"
-            />
-          </div>
-          <span className="font-bold text-xl">ScrollerAI</span>
+        <div className="rounded-md mt-2">
+          <img
+            src="/logo.png"
+            alt="ScrollerAI Logo"
+            width={200}
+            height={70}
+          />
         </div>
         <nav className="flex gap-6">
           <Link href="#product" className="text-gray-700 hover:text-black">
@@ -387,14 +383,14 @@ export default function Home() {
             <h3 className="font-bold mb-4">Legal</h3>
             <ul className="space-y-2">
               <li>
-                <Link href="#" className="text-gray-600 hover:text-gray-900 text-sm">
-                  Privacy Policy
-                </Link>
+              <Link href="/privacy-policy" className="text-gray-600 hover:text-gray-900 text-sm">
+                Privacy Policy
+              </Link>
               </li>
               <li>
-                <Link href="#" className="text-gray-600 hover:text-gray-900 text-sm">
-                  Terms of Service
-                </Link>
+              <Link href="/terms-of-service" className="text-gray-600 hover:text-gray-900 text-sm">
+                Terms of Service
+              </Link>
               </li>
             </ul>
           </div>
