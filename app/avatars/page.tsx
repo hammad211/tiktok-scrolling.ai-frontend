@@ -4,11 +4,12 @@ import type React from "react"
 
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { ArrowRight, HelpCircle, Star } from "lucide-react"
+import { ArrowRight, HelpCircle, Star, ChevronDown } from "lucide-react"
 import Image from "next/image"
 import { Textarea } from "@/components/ui/textarea"
 import { useRouter } from "next/navigation"
 import { Card } from "@/components/ui/card"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 const examplePlaceholders = [
   "e.g. Indian girl, sunset in background",
@@ -27,22 +28,22 @@ interface Video {
   url: string
 }
 interface Plan {
-  id: string;
-  avatars: number;
-  campaigns: number;
-  videos: number;
-  end_date: string;
-  payment_method: string;
-  plan: number;
-  plan_amount: string;
-  plan_interval: string;
-  plan_name: string;
-  start_date: string;
-  status: string;
-  stripe_customer_id: string;
-  stripe_price_id: string;
-  stripe_subscription_id: string;
-  user: number;
+  id: string
+  avatars: number
+  campaigns: number
+  videos: number
+  end_date: string
+  payment_method: string
+  plan: number
+  plan_amount: string
+  plan_interval: string
+  plan_name: string
+  start_date: string
+  status: string
+  stripe_customer_id: string
+  stripe_price_id: string
+  stripe_subscription_id: string
+  user: number
 }
 
 export default function DashboardPage() {
@@ -55,8 +56,10 @@ export default function DashboardPage() {
   const [videos, setVideos] = useState<Video[]>([])
   const [userPlan, setUserPlan] = useState<Plan | null>(null)
   const [disabledPlan, setDisabledPlan] = useState(false)
+  const [selfieMode, setSelfieMode] = useState<"selfie" | "no-selfie">("selfie")
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
   const fileInputRef = useRef<HTMLInputElement>(null)
+
   const handleImageSelect = (imageId: string) => {
     if (imageId && imageId !== "loading") {
       localStorage.setItem("selectedImageId", imageId)
@@ -96,33 +99,33 @@ export default function DashboardPage() {
 
   const getCurrentPlan = async () => {
     try {
-      const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
-      const userData = JSON.parse(localStorage.getItem("user") || "{}");
+      const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
+      const userData = JSON.parse(localStorage.getItem("user") || "{}")
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
 
       const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${jwtToken}`
+          Authorization: `Bearer ${jwtToken}`,
         },
         body: JSON.stringify({
           email: userData?.user?.email,
         }),
-      });
-      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-      const data = await res.json();
-      setUserPlan(data.user_plan);
+      })
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+      const data = await res.json()
+      setUserPlan(data.user_plan)
       if (!userPlan || userPlan?.avatars === 0) {
-        setDisabledPlan(true)
+        //setDisabledPlan(true)
       }
     } catch (err) {
-      console.error("Error fetching current plan", err);
+      console.error("Error fetching current plan", err)
       if (!userPlan || userPlan?.avatars === 0) {
-        setDisabledPlan(true)
+        //setDisabledPlan(true)
       }
     }
-  };
+  }
 
   const handleFileUpload = async (file: File) => {
     try {
@@ -174,18 +177,22 @@ export default function DashboardPage() {
   const handleGenerate = async () => {
     const user = JSON.parse(localStorage.getItem("user") || "{}")
     const email = user.user?.email
-    const prompt = textareaRef.current?.value.trim()
+    let prompt = textareaRef.current?.value.trim()
 
     if (!email || !prompt) {
       alert("Missing email or prompt.")
       return
     }
 
+    if (selfieMode === "selfie") {
+      prompt = `${prompt}, mode: Selfie`
+    }
+
     const payload = {
       email,
       prompt,
       style: "realistic",
-      aspect_ratio: "1:1",
+      aspect_ratio: "9:16",
     }
 
     const loadingId = `loading-${Date.now()}`
@@ -211,6 +218,13 @@ export default function DashboardPage() {
       console.error("Error generating image:", error)
       setImages((prev) => prev.filter((img) => img.id !== loadingId))
       alert("An error occurred while generating the image")
+    }
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault()
+      handleGenerate()
     }
   }
 
@@ -254,19 +268,44 @@ export default function DashboardPage() {
 
         <div className="relative mb-2">
           <Textarea
-            className="rounded-md border border-gray-300 pl-4 pr-12 text-gray-700 shadow-sm"
+            className="rounded-md border border-gray-300 pl-4 pr-12 text-gray-700 shadow-sm resize-none overflow-hidden whitespace-nowrap"
             placeholder={placeholder}
             ref={textareaRef}
-            rows={2}
+            rows={1}
+            onKeyDown={handleKeyDown}
+            style={{
+              whiteSpace: "nowrap",
+              textOverflow: "ellipsis",
+            }}
           />
           <Button
-            className="absolute right-1 top-1 h-10 w-10 rounded-md bg-gray-200 p-0 hover:bg-gray-300"
+            className="absolute right-1 top-1 h-8 w-8 rounded-md bg-gray-200 p-0 hover:bg-gray-300"
             aria-label="Submit"
             onClick={handleGenerate}
             disabled={disabledPlan}
           >
-            <ArrowRight className="h-5 w-5 text-gray-600" />
+            <ArrowRight className="h-4 w-4 text-gray-600" />
           </Button>
+        </div>
+
+        {/* Selfie Mode Dropdown */}
+        <div className="mb-4">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="w-32 justify-between text-sm text-gray-600 border-gray-300">
+                {selfieMode === "selfie" ? "Selfie" : "No selfie"}
+                <ChevronDown className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-32">
+              <DropdownMenuItem onClick={() => setSelfieMode("selfie")} className="text-sm">
+                Selfie
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setSelfieMode("no-selfie")} className="text-sm">
+                No selfie
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         <div className="mb-6 flex items-center justify-between text-sm">
