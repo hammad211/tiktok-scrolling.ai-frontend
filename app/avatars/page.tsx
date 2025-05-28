@@ -117,12 +117,12 @@ export default function DashboardPage() {
       const data = await res.json()
       setUserPlan(data.user_plan)
       if (!userPlan || userPlan?.avatars === 0) {
-        //setDisabledPlan(true)
+        setDisabledPlan(true)
       }
     } catch (err) {
       console.error("Error fetching current plan", err)
       if (!userPlan || userPlan?.avatars === 0) {
-        //setDisabledPlan(true)
+        setDisabledPlan(true)
       }
     }
   }
@@ -341,7 +341,9 @@ export default function DashboardPage() {
           </div>
 
           <div className="grid grid-cols-7 gap-2">
-            {images.map(({ id, url }) => (
+          {images
+            .slice(0, images.some((img) => img.url === "loading") ? 7 : images.length)
+            .map(({ id, url }) => (
               <div
                 key={id}
                 className="aspect-square overflow-hidden rounded-md bg-gray-100 flex items-center justify-center group relative cursor-pointer"
