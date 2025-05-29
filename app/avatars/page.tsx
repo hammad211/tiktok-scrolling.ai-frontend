@@ -130,7 +130,8 @@ export default function DashboardPage() {
   const handleFileUpload = async (file: File) => {
     try {
       const user = JSON.parse(localStorage.getItem("user") || "{}")
-      const email = user.user?.email
+      const userData = JSON.parse(localStorage.getItem("user") || "{}")
+      const email = userData?.user?.email
 
       if (!email) {
         alert("User email not found. Please log in again.")
@@ -149,7 +150,6 @@ export default function DashboardPage() {
         method: "POST",
         body: formData,
         headers: {
-          "Content-Type": "application/json",
           Authorization: `Bearer ${jwtToken}`,
         },
       })
