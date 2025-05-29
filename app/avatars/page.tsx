@@ -116,7 +116,7 @@ export default function DashboardPage() {
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
       const data = await res.json()
       setUserPlan(data.user_plan)
-      if (!userPlan || userPlan?.avatars === 0) {
+      if (data.user_plan?.avatars === 0) {
         setDisabledPlan(true)
       }
     } catch (err) {
