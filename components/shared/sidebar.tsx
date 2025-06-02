@@ -255,10 +255,10 @@ const Sidebar: React.FC = () => {
               className="w-full p-3 flex items-center border-t border-gray-200 hover:bg-gray-100 transition-colors"
             >
               <div className="w-6 h-6 rounded-full bg-gray-300 flex items-center justify-center text-xs text-gray-600 mr-2">
-                S
+                {user?.user?.first_name?.charAt(0)?.toUpperCase() || 'T'}
               </div>
               <div className="text-xs">
-                <div className="font-medium">SearchTheTrend Team</div>
+                <div className="font-medium">{user?.user ? `${user.user.first_name} ${user.user.last_name}` : 'Test'}</div>
                 <div className="text-gray-500 truncate text-[10px]">
                   {user?.user?.email}
                 </div>
@@ -270,12 +270,13 @@ const Sidebar: React.FC = () => {
                 <div className="border-l-2 border-blue-400">
                   <div className="p-3 border-b border-gray-100 flex items-center">
                     <div className="w-6 h-6 rounded-full bg-gray-300 flex items-center justify-center text-xs text-gray-600 mr-2">
-                      S
+                      {user?.user?.first_name?.charAt(0)?.toUpperCase() || 'T'}
                     </div>
                     <div>
-                      <div className="font-medium text-xs">
-                        SearchTheTrend Team
-                      </div>
+                    <div className="font-medium text-xs">
+                      {user?.user ? `${user.user.first_name} ${user.user.last_name}` : 'Test'}
+                    </div>
+
                       <div className="text-gray-500 text-[10px]">
                         {user?.user?.email}
                       </div>
