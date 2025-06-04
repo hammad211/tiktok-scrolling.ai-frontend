@@ -47,12 +47,87 @@ interface Plan {
 
 export default function UGCAdCreator() {
   const router = useRouter()
+  const [selected, setSelected] = useState("middle");
+  const buttons = [
+    {
+      id: "top",
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="lucide lucide-align-vertical-justify-start w-4 h-4"
+        >
+          <rect width="14" height="6" x="5" y="16" rx="2" />
+          <rect width="10" height="6" x="7" y="6" rx="2" />
+          <path d="M2 2h20" />
+        </svg>
+      ),
+    },
+    {
+      id: "middle",
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="lucide lucide-align-vertical-space-around w-4 h-4"
+        >
+          <rect width="10" height="6" x="7" y="9" rx="2" />
+          <path d="M22 20H2" />
+          <path d="M22 4H2" />
+        </svg>
+      ),
+    },
+    {
+      id: "bottom",
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="lucide lucide-align-vertical-justify-end w-4 h-4"
+        >
+          <rect width="14" height="6" x="5" y="12" rx="2" />
+          <rect width="10" height="6" x="7" y="2" rx="2" />
+          <path d="M2 22h20" />
+        </svg>
+      ),
+    },
+  ];
+  const getJustifyClass = (alignment: 'top' | 'middle' | 'bottom') => {
+    console.log("alignment: ", alignment)
+    switch (alignment) {
+      case 'top':
+        return 'items-start';
+      case 'middle':
+        return 'items-center';
+      case 'bottom':
+        return 'items-end';
+      default:
+        return 'items-center';
+    }
+  };
+  
   const [hookText, setHookText] = useState("")
   const handleClick = () => {
     router.push("/dashboard/settings")
   }
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
   const [selectedAvatar, setSelectedAvatar] = useState(0)
+  const [selectedUgc, setSelectedUgc] = useState(0)
   const [selectedDemo, setSelectedDemo] = useState(1)
   const [currentHookIndex, setCurrentHookIndex] = useState(0)
   const [demos, setDemos] = useState<Array<{ id: string; url: string }>>([])
@@ -60,6 +135,7 @@ export default function UGCAdCreator() {
   const videoRefs = useRef({})
   const [demovideos, setDemoVideos] = useState<Video[]>([])
   const [avatars, setAvatars] = useState<Array<{ id: string; url: string }>>([])
+  const [ugc, setUgc] = useState<Array<{ id: string; url: string }>>([])
   const [avatarsuploads, setAvatarsUploads] = useState([])
   const [generatingVideos, setGeneratingVideos] = useState<
     { id: string; status: "generating" | "pending" | "completed"; url?: string; task_id?: string }[]
@@ -75,7 +151,12 @@ export default function UGCAdCreator() {
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [userPlan, setUserPlan] = useState<Plan | null>(null)
   const [disabledPlan, setDisabledPlan] = useState(false)
-
+  const selectedItem =
+  selectedAvatar >= 0 && avatars[selectedAvatar]
+    ? avatars[selectedAvatar]
+    : selectedUgc >= 0 && ugc[selectedUgc]
+    ? ugc[selectedUgc]
+    : null;
   const getAuthDetails = () => {
     const jwtToken = localStorage.getItem("jwtToken") || "{}"
     const user = JSON.parse(localStorage.getItem("user") || "{}")
@@ -405,6 +486,39 @@ export default function UGCAdCreator() {
   }, [baseUrl])
 
   useEffect(() => {
+    const fetchUgc = async () => {
+      try {
+        const jwtToken = localStorage.getItem("jwtToken") || "{}"
+        const user = JSON.parse(localStorage.getItem("user") || "{}")
+
+        const res = await fetch(`${baseUrl}/get-all-ugc/`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
+          body: JSON.stringify({
+            email: user?.user?.email,
+          }),
+        })
+
+        if (!res.ok) {
+          throw new Error("Failed to fetch ugc videos")
+        }
+
+        const data = await res.json()
+        console.log("Fetched ugc videos:", data.avatars)
+        setUgc(data.avatars || [])
+      } catch (error) {
+        console.error("Error fetching ugc videos:", error)
+        setUgc([])
+      }
+    }
+
+    fetchUgc()
+  }, [baseUrl])
+
+  useEffect(() => {
     const fetchAvatarsUploads = async () => {
       try {
         const jwtToken = localStorage.getItem("jwtToken") || "{}"
@@ -650,7 +764,11 @@ export default function UGCAdCreator() {
                           <button
                             key={index}
                             className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
-                            onClick={() => setSelectedAvatar(index)}
+                            onClick={() => {
+                              setSelectedAvatar(index);
+                              setSelectedUgc(-1); // clear UGC selection
+                            }}
+                            
                           >
                             {/* Check if the avatar is a video file (e.g., .mp4) */}
                             {avatar.url ? (
@@ -681,8 +799,42 @@ export default function UGCAdCreator() {
                   </TabsContent>
 
                   <TabsContent value="my-ugc" className="mt-0">
-                    <div className="h-[400px] flex items-center justify-center text-gray-500">
-                      Your UGC avatars will appear here
+                    <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
+                      {ugc.length > 0
+                        ? ugc.map((avatar, index) => (
+                          <button
+                            key={index}
+                            className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedUgc === index ? "ring-2 ring-blue-500" : ""}`}
+                            onClick={() => {
+                              setSelectedUgc(index);
+                              setSelectedAvatar(-1); // clear UGC selection
+                            }}
+                          >
+                            {/* Check if the avatar is a video file (e.g., .mp4) */}
+                            {avatar.url ? (
+                              <video
+                                src={avatar.url}
+                                className="w-[80px] h-[80px] object-cover"
+                                muted
+                                loop
+                                playsInline
+                              />
+                            ) : (
+                              // If it's not a video, fallback to an image (or placeholder)
+                              <img
+                                alt={`Avatar ${index + 1}`}
+                                src={avatar.url || "/placeholder.svg?height=80&width=80"}
+                                width={80}
+                                height={80}
+                                className="w-[80px] h-[80px] object-cover"
+                              />
+                            )}
+                          </button>
+                        ))
+                        : // Show loading placeholders
+                        Array.from({ length: 40 }).map((_, index) => (
+                          <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
+                        ))}
                     </div>
                   </TabsContent>
 
@@ -790,40 +942,43 @@ export default function UGCAdCreator() {
               <div className="relative bg-gray-200 rounded-lg overflow-hidden h-[700px]">
                 <div className="absolute inset-0 flex items-center justify-center">
                   <div className="w-[350px] h-[700px] bg-gray-800 relative overflow-hidden">
-                    {avatars.length > 0 && selectedAvatar >= 0 && avatars[selectedAvatar] ? (
-                      // Check if the selected avatar is a video file
-                      avatars[selectedAvatar].url ? (
-                        <video
-                          src={avatars[selectedAvatar].url || "/placeholder-video.mp4"}
-                          alt="Preview"
-                          width={350}
-                          height={700}
-                          className="w-full h-full object-cover"
-                          muted
-                          loop
-                          playsInline
-                          autoPlay // Ensures the video plays automatically
-                        />
-                      ) : (
-                        <Image
-                          src={avatars[selectedAvatar].url || "/placeholder.svg?height=700&width=350"}
-                          alt="Preview"
-                          width={350}
-                          height={700}
-                          className="w-full h-full object-cover"
-                        />
-                      )
+                  {selectedItem ? (
+                    selectedItem.url ? (
+                      <video
+                        src={selectedItem.url || "/placeholder-video.mp4"}
+                        alt="Preview"
+                        width={350}
+                        height={700}
+                        className="w-full h-full object-cover"
+                        muted
+                        loop
+                        playsInline
+                        autoPlay
+                      />
                     ) : (
-                      // Fallback placeholder image for avatars
                       <Image
-                        src="/placeholder.svg?height=700&width=350"
+                        src={selectedItem.url || "/placeholder.svg?height=700&width=350"}
                         alt="Preview"
                         width={350}
                         height={700}
                         className="w-full h-full object-cover"
                       />
-                    )}
-                    <div className="absolute inset-0 flex items-center justify-center">
+                    )
+                  ) : (
+                    <Image
+                      src="/placeholder.svg?height=700&width=350"
+                      alt="Preview"
+                      width={350}
+                      height={700}
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+                    <div
+                        className={`absolute inset-0 flex ${getJustifyClass(selected)} justify-center
+                          ${selected === "bottom" ? "pb-16" : ""}
+                          ${selected === "top" ? "pt-16" : ""}
+                        `}
+                      >
                       <div className="text-center text-white p-4 max-w-[320px]">
                         <p
                           className="text-1xl font-bold"
@@ -865,15 +1020,19 @@ export default function UGCAdCreator() {
                     </div>
 
                     <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
-                      <div className="w-8 h-8 bg-white/80 rounded-md flex items-center justify-center">
-                        <span className="text-xs">🔊</span>
-                      </div>
-                      <div className="w-8 h-8 bg-white/80 rounded-md flex items-center justify-center">
-                        <span className="text-xs">≡</span>
-                      </div>
-                      <div className="w-8 h-8 bg-white/80 rounded-md flex items-center justify-center">
-                        <span className="text-xs">👤</span>
-                      </div>
+                      {buttons.map((btn) => (
+                        <button
+                          key={btn.id}
+                          onClick={() => setSelected(btn.id)}
+                          className={`inline-flex items-center justify-center gap-2 border border-input shadow-sm h-8 rounded-md px-3 text-xs transition-colors ${
+                            selected === btn.id
+                              ? "bg-white text-black"
+                              : "bg-background opacity-50 hover:bg-accent hover:text-accent-foreground"
+                          }`}
+                        >
+                          {btn.icon}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -923,7 +1082,13 @@ export default function UGCAdCreator() {
                       body: JSON.stringify({
                         email: user?.user?.email,
                         hook: hookText,
-                        avatar_url: avatars[selectedAvatar]?.url || "",
+                        alignment: selected,
+                        avatar_url:
+                          selectedAvatar >= 0 && avatars[selectedAvatar]
+                            ? avatars[selectedAvatar].url
+                            : selectedUgc >= 0 && ugc[selectedUgc]
+                            ? ugc[selectedUgc].url
+                            : "",
                         demo_url: demos[selectedDemo - 1]?.url || "",
                       }),
                     })
