@@ -95,7 +95,7 @@ export default function Home() {
 
 
       {/* Alternatives Section */}
-      <section className="container mx-auto px-4 py-16" id="pricing">
+      <section className="container mx-auto px-4 py-16">
         <h2 className="text-4xl font-bold text-center mb-16">Alternatives are expensive.</h2>
         <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
           {/* UGC Agencies */}
@@ -191,7 +191,7 @@ export default function Home() {
 
       {/* Pricing Section */}
       <section className="container mx-auto px-4 py-16">
-        <h2 className="text-4xl font-bold text-center mb-16">Choose your plan</h2>
+        <h2 className="text-4xl font-bold text-center mb-16" id="pricing">Choose your plan</h2>
         <div className="grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
           {/* Starter Plan */}
           <div className="bg-white rounded-xl p-8 shadow-sm border relative">

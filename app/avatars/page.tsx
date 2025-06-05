@@ -121,7 +121,12 @@ export default function DashboardPage() {
       }
     } catch (err) {
       console.error("Error fetching current plan", err)
-      if (!userPlan || userPlan?.avatars === 0) {
+      if (!userPlan) {
+        setDisabledPlan(true)
+      }
+      else if (userPlan?.avatars === 0)
+      {
+        alert("Please Upgrade subscription to create more avatars!")
         setDisabledPlan(true)
       }
     }
