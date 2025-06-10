@@ -8,9 +8,13 @@ import { GoogleOAuthProvider } from '@react-oauth/google';
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "ScrollerAI - Automate TikToks that drive traffic to your website",
+  //title: "ScrollerAI - Automate TikToks that drive traffic to your website",
+  title: "Scrolling.ai",
   description: "It's like a gen z marketing team, but way cheaper",
-  generator: 'v0.dev'
+  generator: 'v0.dev',
+  icons: {
+    icon: "/favicon.png"  // path relative to the `public` folder
+  }
 };
 
 export default function RootLayout({
