@@ -1003,7 +1003,8 @@ export default function UGCAdCreator() {
                             return acc;
                           }, [""])
                           .map((line, idx) => (
-                            <p key={idx} className="text-1xl font-bold" style={{
+                            <p key={idx} className="font-bold" style={{
+                              fontSize: "1.32rem",
                               textShadow: `
                                 -1px -1px 0 #000,
                                 1px -1px 0 #000,
