@@ -236,6 +236,9 @@ const Sidebar: React.FC = () => {
               <div className="flex justify-between mb-1">
                 <span className="text-gray-700">{userPlan?.videos || 0} videos remaining</span>
               </div>
+              <div className="flex justify-between mb-1">
+                <span className="text-gray-700">{userPlan?.avatars || 0} images remaining</span>
+              </div>
               <div className="text-gray-500 mb-2">Resets in {remainingDays} days</div>
               <div className="h-1 w-full bg-gray-200 rounded-full mb-3">
                 <div className="h-1 bg-blue-500 rounded-full w-1/3"></div>
