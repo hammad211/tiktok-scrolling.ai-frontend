@@ -35,7 +35,7 @@ const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ className = "" 
         handleGoogleLogin();
       }}
       disabled={isLoading}
-      className={`flex items-center gap-2 ${className} bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-full font-medium disabled:opacity-50 disabled:cursor-not-allowed`}
+      className={`flex items-center gap-2 ${className} bg-[#0F8BFF] hover:bg-blue-400 text-white px-6 py-3 rounded-full font-medium disabled:opacity-50 disabled:cursor-not-allowed`}
     >
       {isLoading ? (
         <Loader2 className="animate-spin" size={20} />
