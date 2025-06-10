@@ -119,7 +119,7 @@ export default function Home() {
           {/* ScrollerAI */}
           <div className="border border-green-200 bg-green-50 rounded-xl p-8">
             <div className="flex justify-between items-center mb-6">
-              <h3 className="font-bold text-xl">ScrollerAI</h3>
+              <h3 className="font-bold text-xl">Scrolling.ai</h3>
               <span className="text-green-500 text-2xl">✓</span>
             </div>
             <p className="text-gray-700">Automatically creating & publishing content.</p>
@@ -396,7 +396,7 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="mt-12 text-center text-sm text-gray-600">© 2025 ScrollerAI. All rights reserved.</div>
+        <div className="mt-12 text-center text-sm text-gray-600">© 2025 Scrolling.ai. All rights reserved.</div>
       </footer>
     </div>
   )

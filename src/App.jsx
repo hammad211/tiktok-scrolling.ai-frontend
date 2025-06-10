@@ -11,7 +11,7 @@ function App() {
             <div className="bg-black rounded-md p-2 mr-2">
               <img src="/logo.svg" alt="ScrollerAI Logo" width={24} height={24} className="invert" />
             </div>
-            <span className="font-bold text-xl">ScrollerAI</span>
+            <span className="font-bold text-xl">Scrolling.ai</span>
           </div>
           <nav className="flex gap-6">
             <a href="#product" className="text-gray-700 hover:text-black">
@@ -93,7 +93,7 @@ function App() {
             {/* ScrollerAI */}
             <div className="border border-green-200 bg-green-50 rounded-xl p-8">
               <div className="flex justify-between items-center mb-6">
-                <h3 className="font-bold text-xl">ScrollerAI</h3>
+                <h3 className="font-bold text-xl">Scrolling.ai</h3>
                 <span className="text-green-500 text-2xl">✓</span>
               </div>
               <p className="text-gray-700">Automatically creating & publishing content.</p>
@@ -362,7 +362,7 @@ function App() {
             </div>
           </div>
 
-          <div className="mt-12 text-center text-sm text-gray-600">© 2025 ScrollerAI. All rights reserved.</div>
+          <div className="mt-12 text-center text-sm text-gray-600">© 2025 Scrolling.ai. All rights reserved.</div>
         </footer>
       </div>
     </>
