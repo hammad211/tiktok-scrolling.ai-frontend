@@ -495,10 +495,10 @@ export default function CreateCampaignPage() {
           <Button
             className={`px-8 rounded-full ${
               step === "demos"
-                ? "bg-red-600 hover:bg-red-700"
+                ? "bg-[#0F8BFF]"
                 : step === "videos"
-                  ? "bg-orange-400 hover:bg-orange-500"
-                  : "bg-red-600 hover:bg-red-700"
+                  ? "bg-blue-400 hover:bg-blue-500"
+                  : "bg-[#0F8BFF]"
             } text-white`}
             onClick={handleContinue}
             disabled={

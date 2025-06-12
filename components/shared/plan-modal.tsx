@@ -227,7 +227,7 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
                             ? "bg-gray-300 cursor-not-allowed opacity-50"
                             : index === 1
                               ? "bg-black"
-                              : "bg-[#ff5533]"
+                              : "bg-[#0F8BFF]"
                         }`}
                         disabled={current}
                         onClick={() => {
@@ -247,7 +247,7 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
                       {current && (
                         <button
                           onClick={handleCancelSubscription}
-                          className="mt-4 w-full bg-red-600 text-white py-2 rounded-md font-medium hover:bg-red-700"
+                          className="mt-4 w-full bg-[#0F8BFF] text-white py-2 rounded-md font-medium hover:bg-red-700"
                         >
                           Cancel
                         </button>
@@ -290,7 +290,7 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
                   }
                   setConfirmationModal(null)
                 }}
-                className="px-4 py-2 bg-[#ff5533] text-white rounded-md hover:bg-[#e64a2e]"
+                className="px-4 py-2 bg-[#0F8BFF] text-white rounded-md hover:bg-[#e64a2e]"
               >
                 Yes
               </button>
