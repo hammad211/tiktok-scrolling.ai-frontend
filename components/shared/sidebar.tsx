@@ -223,7 +223,7 @@ const Sidebar: React.FC = () => {
             />
             <NavItem
               id="settings"
-              href="/settings"
+              href="/dashboard/settings"
               icon={<Settings size={18} />}
               label="Settings"
               isActive={activeItem === "settings"}

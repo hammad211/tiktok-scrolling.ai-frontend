@@ -1,12 +1,18 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { ChevronLeft, ChevronRight, Plus, X, AlertCircle, Trash2, ChevronDown } from "lucide-react"
+import { ChevronLeft, ChevronRight, Plus, X, AlertCircle, ChevronDown } from 'lucide-react'
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Switch } from "@/components/ui/switch"
+import { Label } from "@/components/ui/label"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 
@@ -27,27 +33,27 @@ interface Hook {
 }
 
 interface Plan {
-  id: string;
-  avatars: number;
-  campaigns: number;
-  videos: number;
-  end_date: string;
-  payment_method: string;
-  plan: number;
-  plan_amount: string;
-  plan_interval: string;
-  plan_name: string;
-  start_date: string;
-  status: string;
-  stripe_customer_id: string;
-  stripe_price_id: string;
-  stripe_subscription_id: string;
-  user: number;
+  id: string
+  avatars: number
+  campaigns: number
+  videos: number
+  end_date: string
+  payment_method: string
+  plan: number
+  plan_amount: string
+  plan_interval: string
+  plan_name: string
+  start_date: string
+  status: string
+  stripe_customer_id: string
+  stripe_price_id: string
+  stripe_subscription_id: string
+  user: number
 }
 
 export default function UGCAdCreator() {
   const router = useRouter()
-  const [selected, setSelected] = useState("middle");
+  const [selected, setSelected] = useState("middle")
   const buttons = [
     {
       id: "top",
@@ -106,21 +112,21 @@ export default function UGCAdCreator() {
         </svg>
       ),
     },
-  ];
-  const getJustifyClass = (alignment: 'top' | 'middle' | 'bottom') => {
+  ]
+  const getJustifyClass = (alignment: "top" | "middle" | "bottom") => {
     console.log("alignment: ", alignment)
     switch (alignment) {
-      case 'top':
-        return 'items-start';
-      case 'middle':
-        return 'items-center';
-      case 'bottom':
-        return 'items-end';
+      case "top":
+        return "items-start"
+      case "middle":
+        return "items-center"
+      case "bottom":
+        return "items-end"
       default:
-        return 'items-center';
+        return "items-center"
     }
-  };
-  
+  }
+
   const [hookText, setHookText] = useState("")
   const handleClick = () => {
     router.push("/dashboard/settings")
@@ -151,12 +157,26 @@ export default function UGCAdCreator() {
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [userPlan, setUserPlan] = useState<Plan | null>(null)
   const [disabledPlan, setDisabledPlan] = useState(false)
+
+  // TikTok Modal States
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [selectedVideoForPublish, setSelectedVideoForPublish] = useState<string | null>(null)
+  const [selectedAccount, setSelectedAccount] = useState("@searchthetrend")
+  const [caption, setCaption] = useState("")
+  const [visibility, setVisibility] = useState("public")
+  const [allowComment, setAllowComment] = useState(true)
+  const [allowDuet, setAllowDuet] = useState(true)
+  const [allowStitch, setAllowStitch] = useState(true)
+  const [discloseContent, setDiscloseContent] = useState(false)
+  const [agreeToTerms, setAgreeToTerms] = useState(false)
+  const [isTikTokPublishing, setIsTikTokPublishing] = useState(false)
+
   const selectedItem =
-  selectedAvatar >= 0 && avatars[selectedAvatar]
-    ? avatars[selectedAvatar]
-    : selectedUgc >= 0 && ugc[selectedUgc]
-    ? ugc[selectedUgc]
-    : null;
+    selectedAvatar >= 0 && avatars[selectedAvatar]
+      ? avatars[selectedAvatar]
+      : selectedUgc >= 0 && ugc[selectedUgc]
+        ? ugc[selectedUgc]
+        : null
   const getAuthDetails = () => {
     const jwtToken = localStorage.getItem("jwtToken") || "{}"
     const user = JSON.parse(localStorage.getItem("user") || "{}")
@@ -200,23 +220,23 @@ export default function UGCAdCreator() {
 
   const getCurrentPlan = async () => {
     try {
-      const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
-      const userData = JSON.parse(localStorage.getItem("user") || "{}");
+      const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
+      const userData = JSON.parse(localStorage.getItem("user") || "{}")
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
 
       const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${jwtToken}`
+          Authorization: `Bearer ${jwtToken}`,
         },
         body: JSON.stringify({
           email: userData?.user?.email,
         }),
-      });
-      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-      const data = await res.json();
-      setUserPlan(data.user_plan);
+      })
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+      const data = await res.json()
+      setUserPlan(data.user_plan)
       if (userPlan?.videos === 0) {
         setDisabledPlan(true)
       }
@@ -224,9 +244,9 @@ export default function UGCAdCreator() {
       if (!userPlan || userPlan?.videos === 0) {
         setDisabledPlan(true)
       }
-      console.error("Error fetching current plan", err);
+      console.error("Error fetching current plan", err)
     }
-  };
+  }
 
   const fetchProductHooks = async (productId: string) => {
     setIsLoadingHooks(true)
@@ -279,18 +299,6 @@ export default function UGCAdCreator() {
   useEffect(() => {
     fetchUserProducts()
   }, [baseUrl])
-  // const sampleHooks = [
-  //   "Imagine seeing what was trending a year ago, and what people are still advertising today?",
-  //   "What if you could predict next year's hottest trends?",
-  //   "Discover the secret behind successful ad campaigns.",
-  //   "How did some of the biggest brands capture the audience's attention last year?",
-  //   "Ever wondered what ads made the biggest impact in 2023?",
-  //   "Learn from past campaigns that changed the game forever.",
-  //   "Get ahead of the curve with insights from last year's top ads.",
-  //   "What made last year's ads so memorable? Let's find out.",
-  //   "Unlock the power of old trends to create fresh ad strategies.",
-  //   "The past holds the key to creating tomorrow's most powerful ads.",
-  // ]
 
   useEffect(() => {
     const fetchDemos = async () => {
@@ -358,7 +366,9 @@ export default function UGCAdCreator() {
     return generatingVideos.some((video) => video.status === "pending" || video.status === "generating")
   }
 
-  const updateLocalStorage = (videos: { id: string; status: "generating" | "pending" | "completed"; url?: string; task_id?: string }[]) => {
+  const updateLocalStorage = (
+    videos: { id: string; status: "generating" | "pending" | "completed"; url?: string; task_id?: string }[],
+  ) => {
     const videosToStore = videos.filter((video) => video.status === "generating" || video.status === "pending")
 
     if (videosToStore.length > 0) {
@@ -614,26 +624,31 @@ export default function UGCAdCreator() {
     console.log("Current generatingVideos state:", generatingVideos)
   }, [generatingVideos])
 
-  const deleteVideo = async (videoId: string) => {
+  const postVideo = async (videoId: string) => {
     try {
+      console.log("hii here")
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
-
-      const res = await fetch(`${baseUrl}/gallery/delete/${videoId}/`, {
-        method: "DELETE",
+      const user = JSON.parse(localStorage.getItem("user") || "{}")
+      const res = await fetch(`${baseUrl}/post-video/`, {
+        method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${jwtToken}`,
         },
+        body: JSON.stringify({
+          video_id: videoId,
+          email: user?.user?.email,
+        }),
       })
 
       if (!res.ok) {
-        throw new Error("Failed to delete video")
+        throw new Error("Failed to publish video")
       }
 
-      getData("get-all-demos-by-id", "videos")
+      //getData("get-all-demos-by-id", "videos")
     } catch (error) {
-      console.error("Error deleting video:", error)
-      setError("Failed to delete video. Please try again.")
+      console.error("Error publishing video:", error)
+      setError("Failed to publish video. Please try again.")
     }
   }
 
@@ -641,6 +656,67 @@ export default function UGCAdCreator() {
     setSelectedProduct(product)
     fetchProductHooks(product.id.toString())
     setDropdownOpen(false)
+  }
+
+  // TikTok Modal Functions
+  const openTikTokModal = (videoId: string) => {
+    setSelectedVideoForPublish(videoId)
+    setIsModalOpen(true)
+    // Reset form when opening modal
+    setCaption("")
+    setVisibility("public")
+    setAllowComment(true)
+    setAllowDuet(true)
+    setAllowStitch(true)
+    setDiscloseContent(false)
+    setAgreeToTerms(false)
+  }
+
+  const handleTikTokPublish = async () => {
+    if (!agreeToTerms) {
+      alert("Please agree to TikTok's Music Usage Confirmation")
+      return
+    }
+
+    if (!selectedVideoForPublish) {
+      alert("No video selected for publishing")
+      return
+    }
+
+    setIsTikTokPublishing(true)
+
+    try {
+      // Call the existing postVideo function
+      await postVideo(selectedVideoForPublish)
+
+      // Close modal and reset states
+      setIsModalOpen(false)
+      setSelectedVideoForPublish(null)
+
+      // Show success message
+      alert("Video published to TikTok successfully!")
+    } catch (error) {
+      console.error("Error publishing to TikTok:", error)
+      alert("Failed to publish video to TikTok. Please try again.")
+    } finally {
+      setIsTikTokPublishing(false)
+    }
+  }
+
+  const getCurrentVideoUrl = () => {
+    if (!selectedVideoForPublish) return null
+
+    // Check in completed generating videos first
+    const generatingVideo = generatingVideos.find(
+      (video) => video.id === selectedVideoForPublish && video.status === "completed",
+    )
+    if (generatingVideo?.url) return generatingVideo.url
+
+    // Check in demo videos
+    const demoVideo = demovideos.find((video) => video.id === selectedVideoForPublish)
+    if (demoVideo?.url) return demoVideo.url
+
+    return null
   }
 
   return (
@@ -687,8 +763,9 @@ export default function UGCAdCreator() {
                           {products.map((product) => (
                             <button
                               key={product.id}
-                              className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 ${selectedProduct?.id === product.id ? "bg-blue-50 text-blue-600 font-medium" : ""
-                                }`}
+                              className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 ${
+                                selectedProduct?.id === product.id ? "bg-blue-50 text-blue-600 font-medium" : ""
+                              }`}
                               onClick={() => handleProductSelect(product)}
                             >
                               {product.name}
@@ -761,40 +838,39 @@ export default function UGCAdCreator() {
                     <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
                       {avatars.length > 0
                         ? avatars.map((avatar, index) => (
-                          <button
-                            key={index}
-                            className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
-                            onClick={() => {
-                              setSelectedAvatar(index);
-                              setSelectedUgc(-1); // clear UGC selection
-                            }}
-                            
-                          >
-                            {/* Check if the avatar is a video file (e.g., .mp4) */}
-                            {avatar.url ? (
-                              <video
-                                src={avatar.url}
-                                className="w-[80px] h-[80px] object-cover"
-                                muted
-                                loop
-                                playsInline
-                              />
-                            ) : (
-                              // If it's not a video, fallback to an image (or placeholder)
-                              <img
-                                alt={`Avatar ${index + 1}`}
-                                src={avatar.url || "/placeholder.svg?height=80&width=80"}
-                                width={80}
-                                height={80}
-                                className="w-[80px] h-[80px] object-cover"
-                              />
-                            )}
-                          </button>
-                        ))
+                            <button
+                              key={index}
+                              className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
+                              onClick={() => {
+                                setSelectedAvatar(index)
+                                setSelectedUgc(-1) // clear UGC selection
+                              }}
+                            >
+                              {/* Check if the avatar is a video file (e.g., .mp4) */}
+                              {avatar.url ? (
+                                <video
+                                  src={avatar.url}
+                                  className="w-[80px] h-[80px] object-cover"
+                                  muted
+                                  loop
+                                  playsInline
+                                />
+                              ) : (
+                                // If it's not a video, fallback to an image (or placeholder)
+                                <img
+                                  alt={`Avatar ${index + 1}`}
+                                  src={avatar.url || "/placeholder.svg?height=80&width=80"}
+                                  width={80}
+                                  height={80}
+                                  className="w-[80px] h-[80px] object-cover"
+                                />
+                              )}
+                            </button>
+                          ))
                         : // Show loading placeholders
-                        Array.from({ length: 40 }).map((_, index) => (
-                          <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
-                        ))}
+                          Array.from({ length: 40 }).map((_, index) => (
+                            <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
+                          ))}
                     </div>
                   </TabsContent>
 
@@ -802,39 +878,39 @@ export default function UGCAdCreator() {
                     <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
                       {ugc.length > 0
                         ? ugc.map((avatar, index) => (
-                          <button
-                            key={index}
-                            className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedUgc === index ? "ring-2 ring-blue-500" : ""}`}
-                            onClick={() => {
-                              setSelectedUgc(index);
-                              setSelectedAvatar(-1); // clear UGC selection
-                            }}
-                          >
-                            {/* Check if the avatar is a video file (e.g., .mp4) */}
-                            {avatar.url ? (
-                              <video
-                                src={avatar.url}
-                                className="w-[80px] h-[80px] object-cover"
-                                muted
-                                loop
-                                playsInline
-                              />
-                            ) : (
-                              // If it's not a video, fallback to an image (or placeholder)
-                              <img
-                                alt={`Avatar ${index + 1}`}
-                                src={avatar.url || "/placeholder.svg?height=80&width=80"}
-                                width={80}
-                                height={80}
-                                className="w-[80px] h-[80px] object-cover"
-                              />
-                            )}
-                          </button>
-                        ))
+                            <button
+                              key={index}
+                              className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedUgc === index ? "ring-2 ring-blue-500" : ""}`}
+                              onClick={() => {
+                                setSelectedUgc(index)
+                                setSelectedAvatar(-1) // clear UGC selection
+                              }}
+                            >
+                              {/* Check if the avatar is a video file (e.g., .mp4) */}
+                              {avatar.url ? (
+                                <video
+                                  src={avatar.url}
+                                  className="w-[80px] h-[80px] object-cover"
+                                  muted
+                                  loop
+                                  playsInline
+                                />
+                              ) : (
+                                // If it's not a video, fallback to an image (or placeholder)
+                                <img
+                                  alt={`Avatar ${index + 1}`}
+                                  src={avatar.url || "/placeholder.svg?height=80&width=80"}
+                                  width={80}
+                                  height={80}
+                                  className="w-[80px] h-[80px] object-cover"
+                                />
+                              )}
+                            </button>
+                          ))
                         : // Show loading placeholders
-                        Array.from({ length: 40 }).map((_, index) => (
-                          <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
-                        ))}
+                          Array.from({ length: 40 }).map((_, index) => (
+                            <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
+                          ))}
                     </div>
                   </TabsContent>
 
@@ -842,36 +918,36 @@ export default function UGCAdCreator() {
                     <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
                       {avatarsuploads.length > 0
                         ? avatarsuploads.map((avatar, index) => (
-                          <button
-                            key={index}
-                            className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
-                            onClick={() => setSelectedAvatar(index)}
-                          >
-                            {/* Check if the avatar is a video file */}
-                            {avatar.url ? (
-                              <video
-                                src={avatar.url}
-                                className="w-[80px] h-[80px] object-cover"
-                                muted
-                                loop
-                                playsInline
-                              />
-                            ) : (
-                              // Fallback to Image if it's not a video
-                              <Image
-                                src={avatar.url || "/placeholder.svg?height=80&width=80"}
-                                alt={`Avatar ${index + 1}`}
-                                width={80}
-                                height={80}
-                                className="w-[80px] h-[80px] object-cover"
-                              />
-                            )}
-                          </button>
-                        ))
+                            <button
+                              key={index}
+                              className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
+                              onClick={() => setSelectedAvatar(index)}
+                            >
+                              {/* Check if the avatar is a video file */}
+                              {avatar.url ? (
+                                <video
+                                  src={avatar.url}
+                                  className="w-[80px] h-[80px] object-cover"
+                                  muted
+                                  loop
+                                  playsInline
+                                />
+                              ) : (
+                                // Fallback to Image if it's not a video
+                                <Image
+                                  src={avatar.url || "/placeholder.svg?height=80&width=80"}
+                                  alt={`Avatar ${index + 1}`}
+                                  width={80}
+                                  height={80}
+                                  className="w-[80px] h-[80px] object-cover"
+                                />
+                              )}
+                            </button>
+                          ))
                         : // Show loading placeholders
-                        Array.from({ length: 40 }).map((_, index) => (
-                          <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
-                        ))}
+                          Array.from({ length: 40 }).map((_, index) => (
+                            <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
+                          ))}
                     </div>
                   </TabsContent>
                 </Tabs>
@@ -900,8 +976,9 @@ export default function UGCAdCreator() {
                     demos.map((demo, index) => (
                       <button
                         key={demo.id || index}
-                        className={`w-14 h-24 bg-gray-300 rounded-lg overflow-hidden ${selectedDemo === index + 1 ? "ring-2 ring-blue-500" : ""
-                          }`}
+                        className={`w-14 h-24 bg-gray-300 rounded-lg overflow-hidden ${
+                          selectedDemo === index + 1 ? "ring-2 ring-blue-500" : ""
+                        }`}
                         onClick={() => setSelectedDemo(index + 1)}
                       >
                         <div className="w-full h-full flex items-center justify-center relative">
@@ -942,43 +1019,43 @@ export default function UGCAdCreator() {
               <div className="relative bg-gray-200 rounded-lg overflow-hidden h-[700px]">
                 <div className="absolute inset-0 flex items-center justify-center">
                   <div className="w-[350px] h-[700px] bg-gray-800 relative overflow-hidden">
-                  {selectedItem ? (
-                    selectedItem.url ? (
-                      <video
-                        src={selectedItem.url || "/placeholder-video.mp4"}
-                        alt="Preview"
-                        width={350}
-                        height={700}
-                        className="w-full h-full object-cover"
-                        muted
-                        loop
-                        playsInline
-                        autoPlay
-                      />
+                    {selectedItem ? (
+                      selectedItem.url ? (
+                        <video
+                          src={selectedItem.url || "/placeholder-video.mp4"}
+                          alt="Preview"
+                          width={350}
+                          height={700}
+                          className="w-full h-full object-cover"
+                          muted
+                          loop
+                          playsInline
+                          autoPlay
+                        />
+                      ) : (
+                        <Image
+                          src={selectedItem.url || "/placeholder.svg?height=700&width=350"}
+                          alt="Preview"
+                          width={350}
+                          height={700}
+                          className="w-full h-full object-cover"
+                        />
+                      )
                     ) : (
                       <Image
-                        src={selectedItem.url || "/placeholder.svg?height=700&width=350"}
+                        src="/placeholder.svg?height=700&width=350"
                         alt="Preview"
                         width={350}
                         height={700}
                         className="w-full h-full object-cover"
                       />
-                    )
-                  ) : (
-                    <Image
-                      src="/placeholder.svg?height=700&width=350"
-                      alt="Preview"
-                      width={350}
-                      height={700}
-                      className="w-full h-full object-cover"
-                    />
-                  )}
+                    )}
                     <div
-                        className={`absolute inset-0 flex ${getJustifyClass(selected)} justify-center
+                      className={`absolute inset-0 flex ${getJustifyClass(selected)} justify-center
                           ${selected === "bottom" ? "pb-16" : ""}
                           ${selected === "top" ? "pt-16" : ""}
                         `}
-                      >
+                    >
                       <div className="text-center text-white p-4 max-w-[320px]">
                         <p
                           className="text-1xl font-bold"
@@ -992,30 +1069,36 @@ export default function UGCAdCreator() {
                           }}
                         >
                           {hookText
-                          .split(" ")
-                          .reduce((acc: string[], word) => {
-                            const lastLine = acc[acc.length - 1] || "";
-                            if ((lastLine + " " + word).trim().length <= 30) {
-                              acc[acc.length - 1] = (lastLine + " " + word).trim();
-                            } else {
-                              acc.push(word);
-                            }
-                            return acc;
-                          }, [""])
-                          .map((line, idx) => (
-                            <p key={idx} className="font-bold" style={{
-                              fontSize: "1.32rem",
-                              textShadow: `
+                            .split(" ")
+                            .reduce(
+                              (acc: string[], word) => {
+                                const lastLine = acc[acc.length - 1] || ""
+                                if ((lastLine + " " + word).trim().length <= 30) {
+                                  acc[acc.length - 1] = (lastLine + " " + word).trim()
+                                } else {
+                                  acc.push(word)
+                                }
+                                return acc
+                              },
+                              [""],
+                            )
+                            .map((line, idx) => (
+                              <p
+                                key={idx}
+                                className="font-bold"
+                                style={{
+                                  fontSize: "1.32rem",
+                                  textShadow: `
                                 -1px -1px 0 #000,
                                 1px -1px 0 #000,
                                 -1px  1px 0 #000,
                                 1px  1px 0 #000
-                              `
-                            }}>
-                              {line}
-                            </p>
-                          ))}
-
+                              `,
+                                }}
+                              >
+                                {line}
+                              </p>
+                            ))}
                         </p>
                       </div>
                     </div>
@@ -1039,120 +1122,120 @@ export default function UGCAdCreator() {
                 </div>
               </div>
               {disabledPlan ? (
-                  <Button className="bg-gray-800 text-white cursor-not-allowed py-2 rounded-md w-full" disabled>
-                    Subscription required to use
-                  </Button>
-                ) : (
-                  <Button
-                className="bg-orange-500 hover:bg-orange-600 text-white py-2 rounded-md w-full"
-                disabled={hasPendingVideo() || disabledPlan}
-                onClick={async () => {
-                  // Check if there's already a video in PENDING state
-                  if (hasPendingVideo()) {
-                    setError("There is already one video in generation. Try again later!")
-                    return
-                  }
+                <Button className="bg-gray-800 text-white cursor-not-allowed py-2 rounded-md w-full" disabled>
+                  Subscription required to use
+                </Button>
+              ) : (
+                <Button
+                  className="bg-[#0F8BFF] hover:bg-blue-300 text-white py-2 rounded-md w-full"
+                  disabled={hasPendingVideo() || disabledPlan}
+                  onClick={async () => {
+                    // Check if there's already a video in PENDING state
+                    if (hasPendingVideo()) {
+                      setError("There is already one video in generation. Try again later!")
+                      return
+                    }
 
-                  // Generate a temporary ID for tracking this video generation
-                  const tempId = `temp-${Date.now()}`
-                  try {
-                    const jwtToken = localStorage.getItem("jwtToken") || "{}"
-                    const user = JSON.parse(localStorage.getItem("user") || "{}")
+                    // Generate a temporary ID for tracking this video generation
+                    const tempId = `temp-${Date.now()}`
+                    try {
+                      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+                      const user = JSON.parse(localStorage.getItem("user") || "{}")
 
-                    // Add to generating videos with status "generating" initially
-                    setGeneratingVideos((prev) => {
-                      const updated = [
-                        ...prev,
-                        {
-                          id: tempId,
-                          status: "generating",
+                      // Add to generating videos with status "generating" initially
+                      setGeneratingVideos((prev) => {
+                        const updated = [
+                          ...prev,
+                          {
+                            id: tempId,
+                            status: "generating",
+                          },
+                        ]
+
+                        updateLocalStorage(updated)
+
+                        return updated
+                      })
+
+                      const res = await fetch(`${baseUrl}/create-video/`, {
+                        method: "POST",
+                        headers: {
+                          "Content-Type": "application/json",
+                          Authorization: `Bearer ${jwtToken}`,
                         },
-                      ]
+                        body: JSON.stringify({
+                          email: user?.user?.email,
+                          hook: hookText,
+                          alignment: selected,
+                          avatar_url:
+                            selectedAvatar >= 0 && avatars[selectedAvatar]
+                              ? avatars[selectedAvatar].url
+                              : selectedUgc >= 0 && ugc[selectedUgc]
+                                ? ugc[selectedUgc].url
+                                : "",
+                          demo_url: demos[selectedDemo - 1]?.url || "",
+                        }),
+                      })
 
-                      updateLocalStorage(updated)
+                      if (res.status === 429) {
+                        const errorData = await res.json()
+                        setError(errorData.error || "There is already one video in generation. Try again later!")
 
-                      return updated
-                    })
+                        setGeneratingVideos((prev) => {
+                          const updated = prev.filter((video) => video.id !== tempId)
+                          updateLocalStorage(updated)
+                          return updated
+                        })
 
-                    const res = await fetch(`${baseUrl}/create-video/`, {
-                      method: "POST",
-                      headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${jwtToken}`,
-                      },
-                      body: JSON.stringify({
-                        email: user?.user?.email,
-                        hook: hookText,
-                        alignment: selected,
-                        avatar_url:
-                          selectedAvatar >= 0 && avatars[selectedAvatar]
-                            ? avatars[selectedAvatar].url
-                            : selectedUgc >= 0 && ugc[selectedUgc]
-                            ? ugc[selectedUgc].url
-                            : "",
-                        demo_url: demos[selectedDemo - 1]?.url || "",
-                      }),
-                    })
+                        return
+                      }
 
-                    if (res.status === 429) {
-                      const errorData = await res.json()
-                      setError(errorData.error || "There is already one video in generation. Try again later!")
+                      if (!res.ok) {
+                        const errorData = await res.json()
 
+                        setGeneratingVideos((prev) => {
+                          const updated = prev.filter((video) => video.id !== tempId)
+                          updateLocalStorage(updated)
+                          return updated
+                        })
+
+                        setError(errorData.error || "Failed to create video. Please try again.")
+                        return
+                      }
+
+                      const data = await res.json()
+                      console.log("Video creation response:", data)
+
+                      if (data.task_id) {
+                        setGeneratingVideos((prev) => {
+                          const updated = prev.map((video) =>
+                            video.id === tempId ? { ...video, task_id: data.task_id } : video,
+                          )
+
+                          updateLocalStorage(updated)
+
+                          return updated
+                        })
+
+                        pollVideoStatus(data.task_id, tempId)
+                      }
+                    } catch (error) {
+                      console.error("Error creating video:", error)
                       setGeneratingVideos((prev) => {
                         const updated = prev.filter((video) => video.id !== tempId)
-                        updateLocalStorage(updated)
-                        return updated
-                      })
-
-                      return
-                    }
-
-                    if (!res.ok) {
-                      const errorData = await res.json()
-
-                      setGeneratingVideos((prev) => {
-                        const updated = prev.filter((video) => video.id !== tempId)
-                        updateLocalStorage(updated)
-                        return updated
-                      })
-
-                      setError(errorData.error || "Failed to create video. Please try again.")
-                      return
-                    }
-
-                    const data = await res.json()
-                    console.log("Video creation response:", data)
-
-                    if (data.task_id) {
-                      setGeneratingVideos((prev) => {
-                        const updated = prev.map((video) =>
-                          video.id === tempId ? { ...video, task_id: data.task_id } : video,
-                        )
 
                         updateLocalStorage(updated)
 
                         return updated
                       })
 
-                      pollVideoStatus(data.task_id, tempId)
+                      setError("Failed to create video. Please try again later.")
                     }
-                  } catch (error) {
-                    console.error("Error creating video:", error)
-                    setGeneratingVideos((prev) => {
-                      const updated = prev.filter((video) => video.id !== tempId)
-
-                      updateLocalStorage(updated)
-
-                      return updated
-                    })
-
-                    setError("Failed to create video. Please try again later.")
-                  }
-                }}
-              >
-                Create
-              </Button>
-                )}
+                  }}
+                >
+                  Create
+                </Button>
+              )}
               {hasPendingVideo() && (
                 <p className="text-sm text-orange-600 text-center">
                   Please wait for the current video to finish processing before creating a new one.
@@ -1174,11 +1257,18 @@ export default function UGCAdCreator() {
                 <button
                   onClick={(e) => {
                     e.stopPropagation()
-                    deleteVideo(video.id)
+                    openTikTokModal(video.id)
                   }}
                   className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
                 >
-                  <Trash2 className="h-4 w-4 text-white" />
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 48 48"
+                    fill="currentColor"
+                    className="h-4 w-4 text-white"
+                  >
+                    <path d="M36.4 13.3c-3 0-5.7-1.4-7.5-3.6v14.6c0 6.5-5.2 11.8-11.7 11.8S5.5 30.8 5.5 24.3c0-6.5 5.2-11.8 11.7-11.8 1.5 0 2.9.3 4.2.8v5.1a7.3 7.3 0 0 0-4.2-1.3c-4 0-7.2 3.3-7.2 7.2 0 4 3.2 7.2 7.2 7.2 4 0 7.2-3.3 7.2-7.2V5h5.3c.5 4.6 4.2 8.2 8.8 8.6v5.7z" />
+                  </svg>
                 </button>
               )}
               {video.status === "generating" ? (
@@ -1212,17 +1302,163 @@ export default function UGCAdCreator() {
               <button
                 onClick={(e) => {
                   e.stopPropagation()
-                  deleteVideo(id)
+                  openTikTokModal(id)
                 }}
                 className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
               >
-                <Trash2 className="h-4 w-4 text-white" />
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 48 48"
+                  fill="currentColor"
+                  className="h-4 w-4 text-white"
+                >
+                  <path d="M36.4 13.3c-3 0-5.7-1.4-7.5-3.6v14.6c0 6.5-5.2 11.8-11.7 11.8S5.5 30.8 5.5 24.3c0-6.5 5.2-11.8 11.7-11.8 1.5 0 2.9.3 4.2.8v5.1a7.3 7.3 0 0 0-4.2-1.3c-4 0-7.2 3.3-7.2 7.2 0 4 3.2 7.2 7.2 7.2 4 0 7.2-3.3 7.2-7.2V5h5.3c.5 4.6 4.2 8.2 8.8 8.6v5.7z" />
+                </svg>
               </button>
               <video src={url} controls className="w-full h-full object-cover" />
             </div>
           ))}
         </div>
       </div>
+
+      {/* TikTok Publishing Modal */}
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="max-w-4xl w-full h-[90vh] p-0 overflow-hidden">
+          <div className="flex h-full">
+            {/* Video Preview Section */}
+            <div className="w-1/2 bg-black flex items-center justify-center relative">
+              <div className="w-[280px] h-[500px] bg-black rounded-lg overflow-hidden relative">
+                {getCurrentVideoUrl() ? (
+                  <video src={getCurrentVideoUrl()} className="w-full h-full object-cover" controls muted loop />
+                ) : (
+                  <div className="w-full h-full bg-gradient-to-br from-purple-900 to-blue-900 flex items-center justify-center">
+                    <div className="text-center text-white p-6">
+                      <p className="text-xl font-bold leading-tight">
+                        Video Preview
+                        <br />
+                        Not Available
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Form Section */}
+            <div className="w-1/2 p-6 overflow-y-auto">
+              <DialogHeader className="mb-6">
+                <DialogTitle className="text-xl font-semibold text-gray-800">Publish to TikTok</DialogTitle>
+              </DialogHeader>
+
+              <div className="space-y-6">
+                {/* Select Account */}
+                <div>
+                  <Label className="text-sm font-medium text-gray-700 mb-2 block">Select account</Label>
+                  <Select value={selectedAccount} onValueChange={setSelectedAccount}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="@searchthetrend">@searchthetrend</SelectItem>
+                      <SelectItem value="@myaccount">@myaccount</SelectItem>
+                      <SelectItem value="@business">@business</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Caption */}
+                <div>
+                  <Label className="text-sm font-medium text-gray-700 mb-2 block">Caption</Label>
+                  <Textarea
+                    placeholder="Add a title that describes your video"
+                    value={caption}
+                    onChange={(e) => setCaption(e.target.value)}
+                    className="min-h-[100px] resize-none"
+                    maxLength={150}
+                  />
+                  <div className="text-xs text-gray-500 mt-1 text-right">{caption.length}/150</div>
+                </div>
+
+                {/* Who can view this video */}
+                <div>
+                  <Label className="text-sm font-medium text-gray-700 mb-2 block">Who can view this video</Label>
+                  <Select value={visibility} onValueChange={setVisibility}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="public">Public</SelectItem>
+                      <SelectItem value="friends">Friends</SelectItem>
+                      <SelectItem value="private">Private</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Allow users to */}
+                <div>
+                  <Label className="text-sm font-medium text-gray-700 mb-3 block">Allow users to</Label>
+                  <div className="space-y-3">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="comment" checked={allowComment} onCheckedChange={setAllowComment} />
+                      <Label htmlFor="comment" className="text-sm text-gray-600">
+                        Comment
+                      </Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="duet" checked={allowDuet} onCheckedChange={setAllowDuet} />
+                      <Label htmlFor="duet" className="text-sm text-gray-600">
+                        Duet
+                      </Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="stitch" checked={allowStitch} onCheckedChange={setAllowStitch} />
+                      <Label htmlFor="stitch" className="text-sm text-gray-600">
+                        Stitch
+                      </Label>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Disclose video content */}
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm font-medium text-gray-700">Disclose video content</Label>
+                  <Switch checked={discloseContent} onCheckedChange={setDiscloseContent} />
+                </div>
+
+                {/* Music Usage Confirmation */}
+                <div className="flex items-start space-x-2">
+                  <Checkbox id="terms" checked={agreeToTerms} onCheckedChange={setAgreeToTerms} />
+                  <Label htmlFor="terms" className="text-xs text-gray-600 leading-relaxed">
+                    I agree to TikTok's{" "}
+                    <span className="text-blue-600 underline cursor-pointer">Music Usage Confirmation</span>
+                  </Label>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="space-y-3 pt-4">
+                  <Button
+                    onClick={handleTikTokPublish}
+                    className="w-full bg-[#0F8BFF] hover:bg-[#00000] text-white font-medium py-3"
+                    disabled={!agreeToTerms || isTikTokPublishing}
+                  >
+                    {isTikTokPublishing ? (
+                      <div className="flex items-center justify-center gap-2">
+                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
+                        Publishing...
+                      </div>
+                    ) : (
+                      "Publish to TikTok"
+                    )}
+                  </Button>
+                  <Button onClick={() => setIsModalOpen(false)} variant="outline" className="w-full">
+                    Close
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
