@@ -421,7 +421,7 @@ export default function ProductDemosPage() {
   }
   const handleConnectTikTok = () => {
     const CLIENT_KEY = CLIENT_KEYY
-    const REDIRECT_URI = "https://cassette-establishment-genesis-tattoo.trycloudflare.com/dashboard/settings"
+    const REDIRECT_URI = "https://scrolling.ai/dashboard/settings"
     const SCOPE = "video.publish"
     const STATE = "secure_random_state"
 
