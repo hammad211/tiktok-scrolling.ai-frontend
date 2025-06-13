@@ -90,7 +90,7 @@ export default function ProductDemosPage() {
               client_secret: CLIENT_SECRET,
               code: code,
               grant_type: "authorization_code",
-              redirect_uri: "https://cassette-establishment-genesis-tattoo.trycloudflare.com/dashboard/settings",
+              redirect_uri: "https://scrolling.ai/dashboard/settings",
             }),
           })
 
