@@ -1438,7 +1438,7 @@ export default function UGCAdCreator() {
                 <div className="space-y-3 pt-4">
                   <Button
                     onClick={handleTikTokPublish}
-                    className="w-full bg-[#ff4757] hover:bg-[#ff3742] text-white font-medium py-3"
+                    className="w-full bg-[#0F8BFF] hover:bg-[#00000] text-white font-medium py-3"
                     disabled={!agreeToTerms || isTikTokPublishing}
                   >
                     {isTikTokPublishing ? (

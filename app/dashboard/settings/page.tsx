@@ -29,6 +29,8 @@ interface UploadingVideo {
 
 export default function ProductDemosPage() {
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
+  const CLIENT_KEYY = "sbawml3zfxrtqip6j5"
+  const CLIENT_SECRET = "QJ2U4g1IZACfuSUYmLsMNzDyhyT8aL6w"
   const [activeSection, setActiveSection] = useState<Section>("products") // Set products as default active section
   const [dragActive, setDragActive] = useState(false)
   const [demos, setVideos] = useState<Video[]>([])
@@ -40,12 +42,18 @@ export default function ProductDemosPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [open, setOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
-  
+
   const [currentProduct, setCurrentProduct] = useState<Product | null>(null)
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
   const [jwtToken, setJwtToken] = useState("")
   const [user, setUser] = useState<any>(null)
+
+  const [tiktokAccount, setTiktokAccount] = useState<{
+    name: string
+    avatar_url: string
+  } | null>(null)
+  const [tiktokToken, setTiktokToken] = useState<string | null>(null)
 
   // Get JWT token and user from localStorage
   useEffect(() => {
@@ -59,6 +67,92 @@ export default function ProductDemosPage() {
       fetchUserProducts()
     }
   }, [jwtToken, user])
+
+  useEffect(() => {
+    console.log("Component mounted")
+    const urlParams = new URLSearchParams(window.location.search)
+    const code = urlParams.get("code")
+
+    if (code) {
+      console.log("TikTok Code:", code)
+      localStorage.setItem("tiktok_code", code)
+
+      const fetchAccessToken = async () => {
+        try {
+          const response = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+              "Cache-Control": "no-cache",
+            },
+            body: new URLSearchParams({
+              client_key: CLIENT_KEYY,
+              client_secret: CLIENT_SECRET,
+              code: code,
+              grant_type: "authorization_code",
+              redirect_uri: "https://cassette-establishment-genesis-tattoo.trycloudflare.com/dashboard/settings",
+            }),
+          })
+
+          const result = await response.json()
+          console.log("Access Token Response:", result)
+
+          if (result.access_token) {
+            setTiktokToken(result.access_token)
+            localStorage.setItem("tiktok_access_token", result.access_token)
+            fetchTikTokUserInfo(result.access_token)
+          }
+        } catch (error) {
+          console.error("Error fetching access token:", error)
+        }
+      }
+
+      fetchAccessToken()
+    } else {
+      // Check if we have a stored token
+      const storedToken = localStorage.getItem("tiktok_access_token")
+      if (storedToken) {
+        setTiktokToken(storedToken)
+        fetchTikTokUserInfo(storedToken)
+      }
+    }
+  }, [])
+
+  const fetchTikTokUserInfo = async (accessToken: string) => {
+    try {
+      const response = await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,avatar_url,display_name", {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+      })
+
+      const data = await response.json()
+      console.log("TikTok User Info:", data)
+
+      if (data.data && data.data.user) {
+        setTiktokAccount({
+          name: data.data.user.display_name || "",
+          avatar_url: data.data.user.avatar_url || "",
+        })
+
+        // Store in localStorage for persistence
+        localStorage.setItem(
+          "tiktok_account",
+          JSON.stringify({
+            name: data.data.user.display_name || "",
+            avatar_url: data.data.user.avatar_url || "",
+            email: data.data.user.email || "Not provided",
+            username: data.data.user.username || "",
+            open_id: data.data.user.open_id || "",
+          }),
+        )
+      }
+    } catch (error) {
+      console.error("Error fetching TikTok user info:", error)
+    }
+  }
 
   const fetchUserProducts = async () => {
     setIsLoading(true)
@@ -176,7 +270,7 @@ export default function ProductDemosPage() {
           Authorization: `Bearer ${jwtToken}`,
         },
         body: JSON.stringify({
-          email: user?.user?.email
+          email: user?.user?.email,
         }),
       })
 
@@ -217,7 +311,10 @@ export default function ProductDemosPage() {
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
       const res = await fetch(`${baseUrl}/${endpoint}/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwtToken}` },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
         body: JSON.stringify({ email: user?.user?.email }),
       })
 
@@ -317,10 +414,23 @@ export default function ProductDemosPage() {
     }
   }
 
-  const handleUploadClick = () => {
+  const handleUploadClick = () => { 
     if (fileInputRef.current) {
       fileInputRef.current.click()
     }
+  }
+  const handleConnectTikTok = () => {
+    const CLIENT_KEY = CLIENT_KEYY
+    const REDIRECT_URI = "https://cassette-establishment-genesis-tattoo.trycloudflare.com/dashboard/settings"
+    const SCOPE = "video.publish"
+    const STATE = "secure_random_state"
+
+    const auth_url = `https://www.tiktok.com/v2/auth/authorize/?client_key=${CLIENT_KEY}&scope=${encodeURIComponent(
+      SCOPE,
+    )}&response_type=code&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&state=${STATE}`
+
+    // Redirect the user to TikTok OAuth page
+    window.location.href = auth_url
   }
 
   return (
@@ -611,8 +721,114 @@ export default function ProductDemosPage() {
         )}
 
         {activeSection === "connected-accounts" && (
-          <div className="flex items-center justify-center h-full">
-            <h1 className="text-2xl font-bold text-gray-400">Connected Accounts</h1>
+          <div className="h-full">
+            <div className="flex items-center mb-6">
+              <h1 className="text-2xl font-bold text-gray-900">Connected Accounts</h1>
+              <HelpCircle className="ml-2 h-5 w-5 text-gray-400" />
+            </div>
+            <p className="text-gray-500 mb-4">
+              To add more accounts signout from the connected account from tiktok.com and then sign in.
+            </p>
+
+            <div className="space-y-6">
+              <div className="bg-white rounded-lg border border-gray-200 p-6">
+                <h2 className="text-xl font-semibold mb-4">TikTok</h2>
+
+                {tiktokAccount ? (
+                  <div className="flex items-center space-x-4">
+                    {tiktokAccount.avatar_url ? (
+                      <img
+                        src={tiktokAccount.avatar_url || "/placeholder.svg"}
+                        alt="TikTok Profile"
+                        className="w-16 h-16 rounded-full object-cover border border-gray-200"
+                      />
+                    ) : (
+                      <div className="w-16 h-16 rounded-full bg-gray-200 flex items-center justify-center">
+                        <span className="text-gray-500 text-xl">TT</span>
+                      </div>
+                    )}
+
+                    <div className="flex-1">
+                      <h3 className="font-medium text-gray-900">{tiktokAccount.name || tiktokAccount.username}</h3>
+                    </div>
+
+                    <div className="flex space-x-2">
+                      <Button onClick={handleConnectTikTok} className="bg-[#000000] hover:bg-gray-900 text-white">
+                        Connect TikTok
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                        onClick={() => {
+                          localStorage.removeItem("tiktok_access_token")
+                          localStorage.removeItem("tiktok_account")
+                          localStorage.removeItem("tiktok_code")
+                          setTiktokAccount(null)
+                          setTiktokToken(null)
+                        }}
+                      >
+                        Disconnect
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-8">
+                    <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="text-gray-400"
+                      >
+                        <path d="M21 8v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5Z"></path>
+                        <path d="M10 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"></path>
+                        <path d="m22 8-4-4"></path>
+                        <path d="M18 16v.01"></path>
+                      </svg>
+                    </div>
+                    <p className="text-gray-500 mb-4">No TikTok account connected</p>
+                    <Button onClick={handleConnectTikTok} className="bg-[#000000] hover:bg-gray-900 text-white">
+                      Connect TikTok
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {/* You can add more social platforms here */}
+              <div className="bg-white rounded-lg border border-gray-200 p-6 opacity-50">
+                <h2 className="text-xl font-semibold mb-4">Instagram</h2>
+                <div className="flex flex-col items-center justify-center py-8">
+                  <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="text-gray-400"
+                    >
+                      <rect width="20" height="20" x="2" y="2" rx="5" ry="5"></rect>
+                      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5"></line>
+                    </svg>
+                  </div>
+                  <p className="text-gray-500 mb-4">Coming soon</p>
+                  <Button disabled className="bg-gray-200 text-gray-500">
+                    Connect Instagram
+                  </Button>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
