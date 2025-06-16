@@ -1360,8 +1360,6 @@ export default function UGCAdCreator() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="@searchthetrend">@searchthetrend</SelectItem>
-                      <SelectItem value="@myaccount">@myaccount</SelectItem>
-                      <SelectItem value="@business">@business</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
