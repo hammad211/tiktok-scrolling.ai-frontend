@@ -154,6 +154,7 @@ export default function ProductDemosPage() {
 
         // Add API call to store account details on backend
         try {
+          const user = JSON.parse(localStorage.getItem("user") || "{}");
           const addAccountResponse = await fetch(`${baseUrl}/add-account/`, {
             method: "POST",
             headers: {
