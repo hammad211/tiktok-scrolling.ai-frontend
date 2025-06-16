@@ -120,13 +120,16 @@ export default function ProductDemosPage() {
 
   const fetchTikTokUserInfo = async (accessToken: string) => {
     try {
-      const response = await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,avatar_url,display_name", {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
+      const response = await fetch(
+        "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,avatar_url,display_name",
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
         },
-      })
+      )
 
       const data = await response.json()
       console.log("TikTok User Info:", data)
@@ -148,6 +151,32 @@ export default function ProductDemosPage() {
             open_id: data.data.user.open_id || "",
           }),
         )
+
+        // Add API call to store account details on backend
+        try {
+          const addAccountResponse = await fetch(`${baseUrl}/add-account`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${jwtToken}`,
+            },
+            body: JSON.stringify({
+              email: user?.user?.email,
+              access_token: accessToken,
+              refresh_token: "", // Add refresh token if available from TikTok response
+              avatar_url: data.data.user.avatar_url || "",
+              username: data.data.user.display_name || data.data.user.username || "",
+            }),
+          })
+
+          if (addAccountResponse.ok) {
+            console.log("Account details stored successfully on backend")
+          } else {
+            console.error("Failed to store account details on backend")
+          }
+        } catch (error) {
+          console.error("Error storing account details on backend:", error)
+        }
       }
     } catch (error) {
       console.error("Error fetching TikTok user info:", error)
@@ -414,7 +443,7 @@ export default function ProductDemosPage() {
     }
   }
 
-  const handleUploadClick = () => { 
+  const handleUploadClick = () => {
     if (fileInputRef.current) {
       fileInputRef.current.click()
     }
