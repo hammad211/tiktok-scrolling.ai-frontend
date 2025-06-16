@@ -154,7 +154,7 @@ export default function ProductDemosPage() {
 
         // Add API call to store account details on backend
         try {
-          const addAccountResponse = await fetch(`${baseUrl}/add-account`, {
+          const addAccountResponse = await fetch(`${baseUrl}/add-account/`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
