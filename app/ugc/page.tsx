@@ -638,6 +638,7 @@ export default function UGCAdCreator() {
         body: JSON.stringify({
           video_id: videoId,
           email: user?.user?.email,
+          caption: caption
         }),
       })
 
@@ -1359,7 +1360,7 @@ export default function UGCAdCreator() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="@searchthetrend">@searchthetrend</SelectItem>
+                      <SelectItem value="@searchthetrend">devguru</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
