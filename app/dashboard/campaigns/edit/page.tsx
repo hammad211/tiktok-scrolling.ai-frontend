@@ -202,6 +202,8 @@ export default function CampaignPage() {
   }, [])
 
   useEffect(() => {
+    console.log("JusT Testing the system");
+    
     if (isEditModalOpen && !initializedRef.current) {
       const campaignInterval = campaign.next_video_interval
       if (Array.isArray(campaignInterval) && campaignInterval.length > 0) {
@@ -247,7 +249,7 @@ export default function CampaignPage() {
 
   useEffect(() => {
     fetchDemos()
-
+    console.log("Testing the system");
     const calculateNextVideoTime = () => {
       if (!campaign.next_video_interval || !Array.isArray(campaign.next_video_interval)) {
         setNextVideoTime("N/A")
