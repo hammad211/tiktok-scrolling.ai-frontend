@@ -463,6 +463,14 @@ export default function ProductDemosPage() {
     window.location.href = auth_url
   }
 
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const section = urlParams.get("section");
+    if (section && ["products", "demos", "uploaded-videos", "connected-accounts", "team-members"].includes(section)) {
+      setActiveSection(section as Section);
+    }
+  }, []);
+
   return (
     <div className="flex h-screen bg-[#f5f5f0] w-full">
       {/* Sidebar */}

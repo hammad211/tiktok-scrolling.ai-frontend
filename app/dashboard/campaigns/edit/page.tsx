@@ -598,7 +598,11 @@ export default function CampaignPage() {
               <Label htmlFor="no-account">No Account</Label>
             </div>
           </RadioGroup>
-          <Button variant="ghost" className="text-blue-500 mt-4 pl-0">
+          <Button
+            variant="ghost"
+            className="text-blue-500 mt-4 pl-0"
+            onClick={() => router.push("/dashboard/settings?section=connected-accounts")}
+          >
             <Plus size={16} className="mr-1" />
             Add TikTok Account
           </Button>
