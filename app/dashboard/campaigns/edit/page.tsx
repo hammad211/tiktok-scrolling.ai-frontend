@@ -69,6 +69,8 @@ export default function CampaignPage() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState<boolean>(false)
   const [isDeleting, setIsDeleting] = useState<boolean>(false)
 
+  const [connectedAccounts, setConnectedAccounts] = useState<any[]>([])
+
   const router = useRouter()
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
   const user = localStorage.getItem("user")
@@ -93,7 +95,6 @@ export default function CampaignPage() {
       }
 
       const data = await res.json()
-      console.log("Campaign data:", data)
       setCampaign(data)
       setCampaignName(data.name || "")
 
@@ -118,7 +119,6 @@ export default function CampaignPage() {
   const startPolling = (taskId: string) => {
     if (isPolling) return
 
-    console.log(`Starting polling for taskId: ${taskId}`)
     setIsPolling(true)
 
     // Clear any existing interval
@@ -134,7 +134,6 @@ export default function CampaignPage() {
 
   const stopPolling = () => {
     if (pollingIntervalRef.current) {
-      console.log("Stopping polling")
       clearInterval(pollingIntervalRef.current)
       pollingIntervalRef.current = null
       setIsPolling(false)
@@ -143,7 +142,6 @@ export default function CampaignPage() {
 
   const checkCampaignStatus = async (taskId: string) => {
     try {
-      console.log(`Checking status for taskId: ${taskId}`)
       const statusRes = await fetch(`${baseUrl}/check-campaign-video-status/${taskId}/`, {
         method: "GET",
         headers: {
@@ -157,15 +155,12 @@ export default function CampaignPage() {
       }
 
       const statusData = await statusRes.json()
-      console.log("Status update:", statusData)
 
       // If status has changed, update campaign data
       if (statusData.status && statusData.status !== campaign.status) {
-        console.log(`Status changed from ${campaign.status} to ${statusData.status}`)
 
         // If status is now SUCCEEDED or RUNNING, refresh campaign data to get video URL
         if (statusData.status === "SUCCEEDED" || statusData.status === "RUNNING") {
-          console.log("Status is now SUCCEEDED or RUNNING, refreshing campaign data")
           const updatedCampaign = await fetchCampaign()
 
           if (updatedCampaign) {
@@ -202,7 +197,6 @@ export default function CampaignPage() {
   }, [])
 
   useEffect(() => {
-    console.log("JusT Testing the system");
     
     if (isEditModalOpen && !initializedRef.current) {
       const campaignInterval = campaign.next_video_interval
@@ -249,7 +243,6 @@ export default function CampaignPage() {
 
   useEffect(() => {
     fetchDemos()
-    console.log("Testing the system");
     const calculateNextVideoTime = () => {
       if (!campaign.next_video_interval || !Array.isArray(campaign.next_video_interval)) {
         setNextVideoTime("N/A")
@@ -353,7 +346,6 @@ export default function CampaignPage() {
       if (!res.ok) throw new Error("Failed to update schedule")
 
       const responseData = await res.json()
-      console.log(responseData)
       localStorage.setItem("selectedCampaign", JSON.stringify(responseData))
       fetchCampaign()
       setScheduledTimes(responseData.next_video_interval || [])
@@ -441,7 +433,6 @@ export default function CampaignPage() {
       }
 
       const responseData = await res.json()
-      console.log(responseData.message)
 
       // Clear localStorage and navigate back to campaigns
       localStorage.removeItem("selectedCampaign")
@@ -454,6 +445,62 @@ export default function CampaignPage() {
       setIsDeleteModalOpen(false)
     }
   }
+  
+  const handleAccountChange = async (accountId: string) => {
+    setSelectedAccount(accountId)
+    try {
+      const userRaw = localStorage.getItem("user")
+      const tokenUser = userRaw ? JSON.parse(userRaw) : {}
+      const jwtToken = localStorage.getItem("jwtToken") || ""
+      await fetch(`${baseUrl}/update-selected-account/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: tokenUser?.user?.email,
+          tiktok_account_id: accountId,
+        }),
+      })
+      // Optionally update user in localStorage
+      tokenUser.user.selected_tiktok_account = accountId
+      localStorage.setItem("user", JSON.stringify(tokenUser))
+    } catch {}
+  }
+
+  useEffect(() => {
+    const fetchAccounts = async () => {
+      try {
+        const userRaw = localStorage.getItem("user")
+        const tokenUser = userRaw ? JSON.parse(userRaw) : {}
+        const jwtToken = localStorage.getItem("jwtToken") || ""
+        const res = await fetch(`${baseUrl}/get-all-accounts/`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
+          body: JSON.stringify({ email: tokenUser?.user?.email }),
+        })
+        if (!res.ok) throw new Error("Failed to fetch TikTok accounts")
+        const data = await res.json()
+        setConnectedAccounts(Array.isArray(data.accounts) ? data.accounts : [])
+        // Set selected account from user if available
+        if (tokenUser?.user?.selected_tiktok_account) {
+          setSelectedAccount(tokenUser.user.selected_tiktok_account.toString())
+        } else if (data.accounts && data.accounts.length > 0) {
+          setSelectedAccount(data.accounts[0].id.toString())
+        } else {
+          setSelectedAccount("no-account")
+        }
+      } catch {
+        setConnectedAccounts([])
+        setSelectedAccount("no-account")
+      }
+    }
+    fetchAccounts()
+  }, [baseUrl])
 
   return (
     <div className="container mx-auto p-6 max-w-6xl">
@@ -573,7 +620,6 @@ export default function CampaignPage() {
                     minute: "2-digit",
                     hour12: true,
                   })
-                  console.log("Formatted time:", interval)
 
                   const isNearest = index === nearestIndex
 
@@ -594,11 +640,20 @@ export default function CampaignPage() {
 
         <Card className="p-6">
           <h3 className="text-lg font-semibold mb-4">Auto-publishing</h3>
-          <RadioGroup defaultValue={selectedAccount} onValueChange={setSelectedAccount} className="space-y-3">
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no-account" id="no-account" />
-              <Label htmlFor="no-account">No Account</Label>
-            </div>
+          <RadioGroup value={selectedAccount} onValueChange={handleAccountChange} className="space-y-3">
+            {connectedAccounts && connectedAccounts.length > 0 ? (
+              connectedAccounts.map((account) => (
+                <div className="flex items-center space-x-2" key={account.id}>
+                  <RadioGroupItem value={account.id.toString()} id={`account-${account.id}`} />
+                  <Label htmlFor={`account-${account.id}`}>{account.username}</Label>
+                </div>
+              ))
+            ) : (
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="no-account" id="no-account" />
+                <Label htmlFor="no-account">No Account</Label>
+              </div>
+            )}
           </RadioGroup>
           <Button
             variant="ghost"
