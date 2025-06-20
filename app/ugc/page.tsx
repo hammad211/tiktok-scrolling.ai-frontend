@@ -15,7 +15,6 @@ import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
-import { fetchConnectedAccounts, TikTokAccount } from "../utils/tiktokAccounts"
 
 interface Video {
   id: string
@@ -162,8 +161,7 @@ export default function UGCAdCreator() {
   // TikTok Modal States
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [selectedVideoForPublish, setSelectedVideoForPublish] = useState<string | null>(null)
-  const [connectedAccounts, setConnectedAccounts] = useState<TikTokAccount[]>([])
-  const [selectedAccount, setSelectedAccount] = useState<string>("no-account")
+  const [selectedAccount, setSelectedAccount] = useState("@searchthetrend")
   const [caption, setCaption] = useState("")
   const [visibility, setVisibility] = useState("public")
   const [allowComment, setAllowComment] = useState(true)
@@ -721,22 +719,6 @@ export default function UGCAdCreator() {
 
     return null
   }
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const userRaw = localStorage.getItem("user") || ""
-        const jwtToken = localStorage.getItem("jwtToken") || ""
-        const { accounts, selectedAccount } = await fetchConnectedAccounts(baseUrl, jwtToken, userRaw)
-        setConnectedAccounts(accounts)
-        setSelectedAccount(selectedAccount)
-      } catch {
-        setConnectedAccounts([])
-        setSelectedAccount("no-account")
-      }
-    }
-    fetchData()
-  }, [baseUrl])
 
   return (
     <>
@@ -1378,13 +1360,7 @@ export default function UGCAdCreator() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {connectedAccounts.length > 0 ? (
-                        connectedAccounts.map((account) => (
-                          <SelectItem key={account.id} value={account.id.toString()}>{account.username}</SelectItem>
-                        ))
-                      ) : (
-                        <SelectItem value="no-account">No Account</SelectItem>
-                      )}
+                      <SelectItem value="@searchthetrend">devguru</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

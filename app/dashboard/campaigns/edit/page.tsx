@@ -9,7 +9,6 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useRouter } from "next/navigation"
-import { fetchConnectedAccounts, TikTokAccount } from "../utils/tiktokAccounts"
 
 interface DemoVideo {
   id: string
@@ -70,7 +69,7 @@ export default function CampaignPage() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState<boolean>(false)
   const [isDeleting, setIsDeleting] = useState<boolean>(false)
 
-  const [connectedAccounts, setConnectedAccounts] = useState<TikTokAccount[]>([])
+  const [connectedAccounts, setConnectedAccounts] = useState<any[]>([])
 
   const router = useRouter()
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
@@ -471,19 +470,36 @@ export default function CampaignPage() {
   }
 
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchAccounts = async () => {
       try {
-        const userRaw = localStorage.getItem("user") || ""
+        const userRaw = localStorage.getItem("user")
+        const tokenUser = userRaw ? JSON.parse(userRaw) : {}
         const jwtToken = localStorage.getItem("jwtToken") || ""
-        const { accounts, selectedAccount } = await fetchConnectedAccounts(baseUrl, jwtToken, userRaw)
-        setConnectedAccounts(accounts)
-        setSelectedAccount(selectedAccount)
+        const res = await fetch(`${baseUrl}/get-all-accounts/`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
+          body: JSON.stringify({ email: tokenUser?.user?.email }),
+        })
+        if (!res.ok) throw new Error("Failed to fetch TikTok accounts")
+        const data = await res.json()
+        setConnectedAccounts(Array.isArray(data.accounts) ? data.accounts : [])
+        // Set selected account from user if available
+        if (tokenUser?.user?.selected_tiktok_account) {
+          setSelectedAccount(tokenUser.user.selected_tiktok_account.toString())
+        } else if (data.accounts && data.accounts.length > 0) {
+          setSelectedAccount(data.accounts[0].id.toString())
+        } else {
+          setSelectedAccount("no-account")
+        }
       } catch {
         setConnectedAccounts([])
         setSelectedAccount("no-account")
       }
     }
-    fetchData()
+    fetchAccounts()
   }, [baseUrl])
 
   return (
