@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
+import { fetchConnectedAccounts, TikTokAccount } from "../utils/tiktokAccounts"
 
 interface Video {
   id: string
@@ -161,7 +162,8 @@ export default function UGCAdCreator() {
   // TikTok Modal States
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [selectedVideoForPublish, setSelectedVideoForPublish] = useState<string | null>(null)
-  const [selectedAccount, setSelectedAccount] = useState("@searchthetrend")
+  const [connectedAccounts, setConnectedAccounts] = useState<TikTokAccount[]>([])
+  const [selectedAccount, setSelectedAccount] = useState<string>("no-account")
   const [caption, setCaption] = useState("")
   const [visibility, setVisibility] = useState("public")
   const [allowComment, setAllowComment] = useState(true)
@@ -719,6 +721,22 @@ export default function UGCAdCreator() {
 
     return null
   }
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const userRaw = localStorage.getItem("user") || ""
+        const jwtToken = localStorage.getItem("jwtToken") || ""
+        const { accounts, selectedAccount } = await fetchConnectedAccounts(baseUrl, jwtToken, userRaw)
+        setConnectedAccounts(accounts)
+        setSelectedAccount(selectedAccount)
+      } catch {
+        setConnectedAccounts([])
+        setSelectedAccount("no-account")
+      }
+    }
+    fetchData()
+  }, [baseUrl])
 
   return (
     <>
@@ -1328,7 +1346,7 @@ export default function UGCAdCreator() {
           <div className="flex h-full">
             {/* Video Preview Section */}
             <div className="w-1/2 bg-black flex items-center justify-center relative">
-              <div className="w-[280px] h-[500px] bg-black rounded-lg overflow-hidden relative">
+              <div className="w-[473px] h-[859px] bg-black rounded-lg overflow-hidden relative">
                 {getCurrentVideoUrl() ? (
                   <video src={getCurrentVideoUrl()} className="w-full h-full object-cover" controls muted loop />
                 ) : (
@@ -1360,7 +1378,13 @@ export default function UGCAdCreator() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="@searchthetrend">devguru</SelectItem>
+                      {connectedAccounts.length > 0 ? (
+                        connectedAccounts.map((account) => (
+                          <SelectItem key={account.id} value={account.id.toString()}>{account.username}</SelectItem>
+                        ))
+                      ) : (
+                        <SelectItem value="no-account">No Account</SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                 </div>
