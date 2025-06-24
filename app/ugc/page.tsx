@@ -22,7 +22,7 @@ interface Video {
 }
 
 interface Product {
-  id: number
+  id: string
   name: string
   description: string
 }
@@ -151,6 +151,8 @@ export default function UGCAdCreator() {
   // New state for products and hooks
   const [products, setProducts] = useState<Product[]>([])
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  const [allProduct, setAllProduct] = useState<Product[]>([])
+
   const [hooks, setHooks] = useState<Hook[]>([])
   const [isLoadingProducts, setIsLoadingProducts] = useState(false)
   const [isLoadingHooks, setIsLoadingHooks] = useState(false)
@@ -205,6 +207,7 @@ export default function UGCAdCreator() {
 
         if (data.products.length > 0) {
           setSelectedProduct(data.products[0])
+          setAllProduct(data.products)
           fetchProductHooks(data.products[0].id.toString())
         }
       } else {
@@ -661,10 +664,17 @@ export default function UGCAdCreator() {
 
   // TikTok Modal Functions
   const openTikTokModal = (videoId: string) => {
+    const index = allProduct.findIndex((product) => product.id === videoId)
+    if (index !== -1) {
+    setCaption(allProduct[index].description)
+    } else {
+      setCaption("")
+    console.warn("No matching product found for videoId:", videoId)
+  }
+
     setSelectedVideoForPublish(videoId)
     setIsModalOpen(true)
     // Reset form when opening modal
-    setCaption("")
     setVisibility("public")
     setAllowComment(true)
     setAllowDuet(true)
@@ -1254,6 +1264,7 @@ export default function UGCAdCreator() {
           {/* Videos being generated */}
           {generatingVideos.map((video) => (
             <div key={video.id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+              { console.log("video", video) }
               {video.status === "completed" && (
                 <button
                   onClick={(e) => {

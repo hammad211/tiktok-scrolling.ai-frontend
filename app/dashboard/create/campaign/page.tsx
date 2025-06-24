@@ -34,6 +34,9 @@ export default function CreateCampaignPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [products, setProducts] = useState<Product[]>([])
   const [selectedProduct, setSelectedProduct] = useState<string | null>(null)
+  const [selectedProductName, setSelectedProductName] = useState<string | null>(null)
+  const [selectedProductDescription, setSelectedProductDescription] = useState<string | null>(null)
+
   const [error, setError] = useState<string | null>(null)
   const [isAddProductDialogOpen, setIsAddProductDialogOpen] = useState(false)
   const [name, setName] = useState("")
@@ -77,7 +80,10 @@ export default function CreateCampaignPage() {
 
       // Auto-select the first product if available
       if (data.products.length > 0) {
-        setSelectedProduct(data.products[0].id)
+        setSelectedProduct(data.products[0].id),
+        setSelectedProductName(data.products[0].name),
+        setSelectedProductDescription(data.products[0].description)
+
       }
     } catch (err) {
       console.error(err)
@@ -252,6 +258,8 @@ export default function CreateCampaignPage() {
           productId: selectedProduct,
           demoId: selectedDemo, // Using selectedVideo for demo ID in demos step
           videoId: selectedVideo, // Using the same selectedVideo from videos step
+          name: selectedProductName,
+          description: selectedProductDescription
         }),
       })
 
@@ -321,7 +329,7 @@ export default function CreateCampaignPage() {
                 className={`flex items-center space-x-2 rounded-md border p-4 ${
                   selectedProduct === product.id ? "bg-white" : "bg-background"
                 } hover:bg-accent/50 cursor-pointer`}
-                onClick={() => setSelectedProduct(product.id)}
+                onClick={() => {setSelectedProduct(product.id), setSelectedProductName(product.name), setSelectedProductDescription(product.description)}}
               >
                 <div className="flex items-center justify-center h-5 w-5">
                   {selectedProduct === product.id ? (
