@@ -1061,58 +1061,56 @@ export default function UGCAdCreator() {
                         className="w-full h-full object-cover"
                       />
                     )}
-                    <div
-                      className={`absolute inset-0 flex ${getJustifyClass(selected)} justify-center
-                          ${selected === "bottom" ? "pb-16" : ""}
-                          ${selected === "top" ? "pt-16" : ""}
-                        `}
-                    >
-                      <div className="text-center text-white p-4 max-w-[320px]">
-                        <p
-                          className="text-1xl font-bold"
-                          style={{
-                            textShadow: `
-                            -1px -1px 0 #000,
-                            1px -1px 0 #000,
-                            -1px  1px 0 #000,
-                            1px  1px 0 #000
-                            `,
-                          }}
-                        >
-                          {hookText
-                            .split(" ")
-                            .reduce(
-                              (acc: string[], word) => {
-                                const lastLine = acc[acc.length - 1] || ""
-                                if ((lastLine + " " + word).trim().length <= 30) {
-                                  acc[acc.length - 1] = (lastLine + " " + word).trim()
-                                } else {
-                                  acc.push(word)
-                                }
-                                return acc
-                              },
-                              [""],
-                            )
-                            .map((line, idx) => (
-                              <p
-                                key={idx}
-                                className="font-bold"
-                                style={{
-                                  fontSize: "1.32rem",
-                                  textShadow: `
-                                -1px -1px 0 #000,
-                                1px -1px 0 #000,
-                                -1px  1px 0 #000,
-                                1px  1px 0 #000
-                              `,
-                                }}
-                              >
-                                {line}
-                              </p>
-                            ))}
-                        </p>
-                      </div>
-                    </div>
+<div
+  className={`absolute inset-0 flex ${getJustifyClass(selected)} justify-center
+    ${selected === "bottom" ? "pb-16" : ""}
+    ${selected === "top" ? "pt-16" : ""}
+  `}
+>
+  <div className="text-center text-white p-4 max-w-[320px]">
+    <div
+      className="text-1xl font-bold"
+      style={{
+        textShadow: `
+          -1px -1px 0 #000,
+          1px -1px 0 #000,
+          -1px  1px 0 #000,
+          1px  1px 0 #000
+        `,
+      }}
+    >
+      {hookText
+        .split(" ")
+        .reduce((acc: string[], word) => {
+          const lastLine = acc[acc.length - 1] || "";
+          if ((lastLine + " " + word).trim().length <= 30) {
+            acc[acc.length - 1] = (lastLine + " " + word).trim();
+          } else {
+            acc.push(word);
+          }
+          return acc;
+        }, [""])
+        .map((line, idx) => (
+          <p
+            key={idx}
+            className="font-bold"
+            style={{
+              fontSize: "1.32rem",
+              textShadow: `
+                -1px -1px 0 #000,
+                1px -1px 0 #000,
+                -1px  1px 0 #000,
+                1px  1px 0 #000
+              `,
+            }}
+          >
+            {line}
+          </p>
+        ))}
+    </div>
+  </div>
+</div>
+
 
                     <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
                       {buttons.map((btn) => (
