@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation"; // Add this at the top
 
 import {
   Home,
@@ -48,6 +49,8 @@ const Sidebar: React.FC = () => {
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [userPlan, setUserPlan] = useState<Plan | null>(null);
   const [remainingDays, setRemainingDays] = useState(0);
+  const router = useRouter();
+
   interface User {
     user: {
       email: string;
@@ -116,6 +119,10 @@ const Sidebar: React.FC = () => {
               alt="ScrollerAI Logo"
               width={100}
               height={68}
+              onClick={() => {
+                handleItemClick("home");
+                router.push("/dashboard");
+              }}
             />
           </div>
         </div>
@@ -258,10 +265,14 @@ const Sidebar: React.FC = () => {
               className="w-full p-3 flex items-center border-t border-gray-200 hover:bg-gray-100 transition-colors"
             >
               <div className="w-6 h-6 rounded-full bg-gray-300 flex items-center justify-center text-xs text-gray-600 mr-2">
-                {user?.user?.first_name?.charAt(0)?.toUpperCase() || 'T'}
+                {user?.user?.first_name?.charAt(0)?.toUpperCase() || "T"}
               </div>
               <div className="text-xs">
-                <div className="font-medium">{user?.user ? `${user.user.first_name} ${user.user.last_name}` : 'Test'}</div>
+                <div className="font-medium">
+                  {user?.user
+                    ? `${user.user.first_name} ${user.user.last_name}`
+                    : "Test"}
+                </div>
                 <div className="text-gray-500 truncate text-[10px]">
                   {user?.user?.email}
                 </div>
@@ -273,12 +284,14 @@ const Sidebar: React.FC = () => {
                 <div className="border-l-2 border-blue-400">
                   <div className="p-3 border-b border-gray-100 flex items-center">
                     <div className="w-6 h-6 rounded-full bg-gray-300 flex items-center justify-center text-xs text-gray-600 mr-2">
-                      {user?.user?.first_name?.charAt(0)?.toUpperCase() || 'T'}
+                      {user?.user?.first_name?.charAt(0)?.toUpperCase() || "T"}
                     </div>
                     <div>
-                    <div className="font-medium text-xs">
-                      {user?.user ? `${user.user.first_name} ${user.user.last_name}` : 'Test'}
-                    </div>
+                      <div className="font-medium text-xs">
+                        {user?.user
+                          ? `${user.user.first_name} ${user.user.last_name}`
+                          : "Test"}
+                      </div>
 
                       <div className="text-gray-500 text-[10px]">
                         {user?.user?.email}
@@ -351,10 +364,11 @@ const NavItem: React.FC<NavItemProps> = ({
   return (
     <Link
       href={href}
-      className={`flex items-center px-3 py-2 text-sm rounded-md ${isActive
+      className={`flex items-center px-3 py-2 text-sm rounded-md ${
+        isActive
           ? "bg-white text-black font-medium border border-gray-300"
           : "text-gray-700 hover:bg-white/60"
-        }`}
+      }`}
       onClick={onClick}
     >
       <span className="mr-3 text-gray-500">{icon}</span>

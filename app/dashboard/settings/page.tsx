@@ -28,9 +28,11 @@ interface UploadingVideo {
 }
 
 export default function ProductDemosPage() {
-  const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
-  const CLIENT_KEYY = "sbawml3zfxrtqip6j5"
-  const CLIENT_SECRET = "QJ2U4g1IZACfuSUYmLsMNzDyhyT8aL6w"
+  const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL || ""
+  const CLIENT_KEYY = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_KEY ||""
+  const CLIENT_SECRET = process.env.NEXT_PUBLIC_TIKTOK_CLIENT_SECRET || ""
+  const REDIRECT_URI = process.env.NEXT_PUBLIC_REDIRECT_URL || ""
+
   const [activeSection, setActiveSection] = useState<Section>("products") // Set products as default active section
   const [dragActive, setDragActive] = useState(false)
   const [demos, setVideos] = useState<Video[]>([])
@@ -80,19 +82,19 @@ export default function ProductDemosPage() {
       const fetchAccessToken = async () => {
         try {
           const response = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/x-www-form-urlencoded",
-              "Cache-Control": "no-cache",
-            },
-            body: new URLSearchParams({
-              client_key: CLIENT_KEYY,
-              client_secret: CLIENT_SECRET,
-              code: code,
-              grant_type: "authorization_code",
-              redirect_uri: "https://scrolling.ai/dashboard/settings",
-            }),
-          })
+              method: "POST",
+              headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cache-Control": "no-cache",
+              },
+              body: new URLSearchParams({
+                client_key: CLIENT_KEYY,
+                client_secret: CLIENT_SECRET,
+                code: code,
+                grant_type: "authorization_code",
+                redirect_uri: REDIRECT_URI,
+              }),
+            })
 
           const result = await response.json()
           console.log("Access Token Response:", result)

@@ -6,6 +6,7 @@ import AppLayout from "@/components/appLayout";
 import { GoogleOAuthProvider } from '@react-oauth/google';
 
 const inter = Inter({ subsets: ["latin"] });
+const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
 export const metadata: Metadata = {
   //title: "ScrollerAI - Automate TikToks that drive traffic to your website",
@@ -22,7 +23,6 @@ export default function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   if (!googleClientId) {
     console.error("FATAL ERROR: NEXT_PUBLIC_GOOGLE_CLIENT_ID environment variable is not set.");
   }
@@ -36,10 +36,10 @@ export default function RootLayout({
             <AppLayout>{children}</AppLayout>
           </GoogleOAuthProvider>
         ) : (
-           <AppLayout>
-              <div>Error: Google Auth is not configured properly (Missing Client ID).</div>
-           </AppLayout>
-        )}
+          <AppLayout>
+             <div>Error: Google Auth is not configured properly (Missing Client ID).</div>
+          </AppLayout>
+       )}
       </body>
     </html>
   );
