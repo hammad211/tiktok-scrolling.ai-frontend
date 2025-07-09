@@ -2,15 +2,18 @@
 
 import { useEffect, useState } from "react"
 import { ChevronLeft, ChevronRight, Minus } from "lucide-react"
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 
 interface Video {
-  id: string;
+  id: number;
   url: string;
 }
 
 export default function VideoGallery() {
   const [currentPage, setCurrentPage] = useState(1)
   const [videos, setVideos] = useState<Video[]>([])
+  const [confirmDeleteVideo, setConfirmDeleteVideo] = useState<Video | null>(null)
+  const [confirmationText, setConfirmationText] = useState("")
   const videosPerPage = 12
   const totalPages = Math.ceil(videos.length / videosPerPage)
 
@@ -49,8 +52,31 @@ export default function VideoGallery() {
     if (currentPage < totalPages) setCurrentPage(currentPage + 1)
   }
 
-  const handleRemoveVideo = (url: string) => {
-    setVideos((prev) => prev.filter((video) => video.url !== url))
+  const handleRemoveConfirmed = async () => {
+    if (confirmationText.toLowerCase() === "delete" && confirmDeleteVideo) {
+      try {
+        const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+        const jwtToken = localStorage.getItem("jwtToken") || "{}";
+        const response = await fetch(`${baseUrl}/delete_video/${confirmDeleteVideo.id}/`, {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${jwtToken}`
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error("Failed to delete video");
+        }
+
+        await getVideos(); // Refresh videos from backend
+      } catch (err) {
+        console.error("Error deleting video", err);
+      } finally {
+        setConfirmDeleteVideo(null);
+        setConfirmationText("");
+      }
+    }
   }
 
   const paginatedVideos = videos.slice((currentPage - 1) * videosPerPage, currentPage * videosPerPage)
@@ -83,16 +109,16 @@ export default function VideoGallery() {
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        {paginatedVideos.map(({id, url}) => (
-          <div key={id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+        {paginatedVideos.map((video) => (
+          <div key={video.id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
             <video
-              src={url}
+              src={video.url}
               controls
               className="w-full h-full object-cover"
             />
 
             <button
-              onClick={() => handleRemoveVideo(url)}
+              onClick={() => setConfirmDeleteVideo(video)}
               className="absolute top-2 left-2 w-6 h-6 rounded-full bg-white/80 flex items-center justify-center"
             >
               <Minus className="w-4 h-4 text-gray-700" />
@@ -100,6 +126,27 @@ export default function VideoGallery() {
           </div>
         ))}
       </div>
+
+      <DeleteConfirmDialog
+        open={!!confirmDeleteVideo}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirmDeleteVideo(null);
+            setConfirmationText("");
+          }
+        }}
+        onConfirm={handleRemoveConfirmed}
+        onCancel={() => {
+          setConfirmDeleteVideo(null);
+          setConfirmationText("");
+        }}
+        confirmationText={confirmationText}
+        setConfirmationText={setConfirmationText}
+        title="Delete Video"
+        description='Are you sure you want to delete this video? Type "delete" to confirm.'
+        confirmLabel="Delete Video"
+        cancelLabel="Cancel"
+      />
     </div>
   )
 }

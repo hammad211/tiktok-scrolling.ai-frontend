@@ -466,14 +466,14 @@ export default function ImageToVideoPage() {
             >
               {isGenerating ? "Generating..." : "Generate Video"}
             </Button>
-
+{/* 
             <Button
               variant="outline"
               onClick={handleCreateImage}
               className="w-full border-gray-300 text-gray-700 font-medium py-3"
             >
               Create image with same character
-            </Button>
+            </Button> */}
 
             <div className="mt-8">
               <h2 className="text-sm font-medium text-gray-700 mb-4">Videos</h2>

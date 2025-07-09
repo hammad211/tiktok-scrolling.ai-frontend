@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import FeatureCardGrid from "../../components/dashboard/featureCardGrid";
 import SlideCard from "@/components/dashboard/slideCard";
 import { ImageIcon } from "lucide-react";
-import { usePlan } from "@/hooks/usePlan";
+import { useRouter } from "next/navigation";
 
 interface Plan {
   id: string;
@@ -16,7 +16,35 @@ interface Plan {
 }
 
 export default function Page() {
-  const { plan: currentPlan } = usePlan();
+  const [currentPlan, setCurrentPlan] = useState<Plan | null>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    const getCurrentPlan = async () => {
+      try {
+        const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+        const user = JSON.parse(localStorage.getItem("user") || "{}");
+        const jwtToken = localStorage.getItem("jwtToken") || "{}";
+        const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${jwtToken}`
+          },
+          body: JSON.stringify({
+            email: user?.user?.email,
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        const data = await res.json();
+        setCurrentPlan(data.user_plan);
+      } catch (err) {
+        console.error("Error fetching current plan", err);
+      }
+    };
+
+    getCurrentPlan();
+  }, []);
 
   const steps = [
     {
@@ -52,14 +80,17 @@ export default function Page() {
       ),
       title: "Connect TikTok account",
       description: "Estimated 30 seconds",
+      href: "/dashboard/settings?section=connected-accounts"
     },
     {
       title: "Add your first product",
       description: "Estimated 30 seconds",
+      href: "/dashboard/settings?section=products"
     },
     {
       title: "Upload product demo video",
       description: "Estimated 30 seconds",
+      href: "/dashboard/settings?section=demos"
     },
   ];
 
@@ -89,6 +120,7 @@ export default function Page() {
               title={step.title}
               description={step.description}
               disabled={step.disabled}
+              href={step.href}
             />
           </div>
         ))}
