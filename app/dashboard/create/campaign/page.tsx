@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Video, ImageIcon, Plus, Check, Loader2, ChevronLeft, ChevronRight } from "lucide-react"
+import { Video, ImageIcon, Plus, Check, Loader2, ChevronLeft, ChevronRight, X } from "lucide-react"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -29,7 +29,7 @@ export default function CreateCampaignPage() {
   const jwtToken = localStorage.getItem("jwtToken")
   const user = localStorage.getItem("user")
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
-  const [step, setStep] = useState<"format" | "products" | "videos" | "demos">("format")
+  const [step, setStep] = useState<"format" | "products" | "videos" | "uploadedVideos" | "demos">("format")
   const [selectedFormat, setSelectedFormat] = useState<"UGC" | "Slideshow">("UGC")
   const [isLoading, setIsLoading] = useState(false)
   const [products, setProducts] = useState<Product[]>([])
@@ -42,8 +42,10 @@ export default function CreateCampaignPage() {
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
   const [demoVideos, setDemoVideos] = useState<VideoItem[]>([])
+  const [uploadedVideos, setUploadedVideos] = useState<VideoItem[]>([])
   const [generatingVideos, setGeneratingVideos] = useState<VideoItem[]>([])
   const [selectedVideo, setSelectedVideo] = useState<string | null>(null)
+  const [selectedUploadedVideo, setSelectedUploadedVideo] = useState<string | null>(null)
   const [selectedDemo, setSelectedDemo] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const videosPerPage = 12
@@ -56,7 +58,7 @@ export default function CreateCampaignPage() {
   }, [step])
 
   const fetchProducts = async () => {
-    const tokenuser = JSON.parse(user)
+    const tokenuser = JSON.parse(user || "{}")
     setIsLoading(true)
     setError(null)
 
@@ -125,6 +127,36 @@ export default function CreateCampaignPage() {
     }
   }
 
+  const fetchUploadedVideos = async () => {
+    setIsLoading(true)
+    setError(null)
+
+    try {
+      const tokenuser = JSON.parse(user || "{}")
+      const res = await fetch(`${baseUrl}/get-all-uploaded-videos-by-id/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: tokenuser?.user?.email,
+          latest: true,
+        }),
+      })
+
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+      const data = await res.json()
+
+      setUploadedVideos(data.uploaded_videos || [])
+    } catch (err) {
+      console.error("Error fetching uploaded videos", err)
+      setError("Error loading uploaded videos. Please try again.")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
   const fetchDemos = async () => {
     setIsLoading(true)
     setError(null)
@@ -160,6 +192,8 @@ export default function CreateCampaignPage() {
 
   const handleBack = () => {
     if (step === "demos") {
+      setStep("uploadedVideos")
+    } else if (step === "uploadedVideos") {
       setStep("videos")
     } else if (step === "videos") {
       setStep("products")
@@ -177,6 +211,9 @@ export default function CreateCampaignPage() {
       setStep("videos")
       fetchVideos()
     } else if (step === "videos") {
+      setStep("uploadedVideos")
+      fetchUploadedVideos()
+    } else if (step === "uploadedVideos") {
       setStep("demos")
       fetchDemos()
     } else {
@@ -187,7 +224,7 @@ export default function CreateCampaignPage() {
 
   const handleAddProduct = async () => {
     if (!name.trim()) return
-    const tokenuser = JSON.parse(user)
+    const tokenuser = JSON.parse(user || "{}")
     setIsLoading(true)
     try {
       const response = await fetch(`${baseUrl}/products/create/`, {
@@ -224,6 +261,9 @@ export default function CreateCampaignPage() {
   const selectVideo = (videoId: string) => {
     setSelectedVideo(videoId === selectedVideo ? null : videoId)
   }
+  const selectUploadedVideo = (videoId: string) => {
+    setSelectedUploadedVideo(videoId === selectedUploadedVideo ? null : videoId)
+  }
   const selectDemo = (videoId: string) => {
     setSelectedDemo(videoId === selectedDemo ? null : videoId)
   }
@@ -256,8 +296,9 @@ export default function CreateCampaignPage() {
         body: JSON.stringify({
           email: tokenuser?.user?.email,
           productId: selectedProduct,
-          demoId: selectedDemo, // Using selectedVideo for demo ID in demos step
-          videoId: selectedVideo, // Using the same selectedVideo from videos step
+          ...(selectedDemo !== "none" && { demoId: selectedDemo }),
+          ...(selectedVideo !== "none" && { videoId: selectedVideo }),
+          ...(selectedUploadedVideo !== "none" && { uploadedVideoId: selectedUploadedVideo }),
           name: selectedProductName,
           description: selectedProductDescription
         }),
@@ -438,6 +479,97 @@ export default function CreateCampaignPage() {
                 No videos found. Please try again later.
               </div>
             )}
+            
+            {/* None card */}
+            <div
+              className={`relative aspect-[9/16] rounded-md overflow-hidden cursor-pointer border-2 border-dashed flex items-center justify-center ${
+                selectedVideo === "none" ? "border-black bg-gray-50" : "border-gray-300 bg-gray-50"
+              }`}
+              onClick={() => selectVideo("none")}
+            >
+              <div className="flex flex-col items-center justify-center text-center">
+                <X className="h-8 w-8 text-gray-400 mb-2" />
+                <span className="text-sm font-medium text-gray-600">None</span>
+              </div>
+              {selectedVideo === "none" && (
+                <div className="absolute top-2 right-2 h-6 w-6 rounded-full bg-black flex items-center justify-center">
+                  <Check className="h-4 w-4 text-white" />
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </>
+    )
+  }
+
+  // Uploaded videos step
+  const renderUploadedVideosStep = () => {
+    return (
+      <>
+        <h1 className="text-3xl font-bold text-center mb-2">Uploaded videos</h1>
+        <p className="text-muted-foreground text-center mb-8">Select your uploaded videos</p>
+
+        {error && <div className="bg-destructive/15 text-destructive p-4 rounded-md mb-6 w-full max-w-xl">{error}</div>}
+
+        {isLoading ? (
+          <div className="flex justify-center items-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <span className="ml-2">Loading uploaded videos...</span>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4 mb-12 w-full max-w-6xl">
+            {uploadedVideos.length > 0 ? (
+              uploadedVideos.slice(0, 12).map((video) => (
+                <div
+                  key={video.id}
+                  className={`relative aspect-[9/16] rounded-md overflow-hidden cursor-pointer border-2 ${
+                    selectedUploadedVideo === video.id ? "border-black" : "border-transparent"
+                  }`}
+                  onClick={() => selectUploadedVideo(video.id)}
+                >
+                  <video
+                    src={video.url}
+                    className="w-full h-full object-cover"
+                    preload="metadata"
+                    muted
+                    playsInline
+                    onMouseOver={(e) => e.currentTarget.play()}
+                    onMouseOut={(e) => {
+                      e.currentTarget.pause()
+                      e.currentTarget.currentTime = 0
+                    }}
+                  />
+                  {selectedUploadedVideo === video.id && (
+                    <div className="absolute top-2 right-2 h-6 w-6 rounded-full bg-black flex items-center justify-center">
+                      <Check className="h-4 w-4 text-white" />
+                    </div>
+                  )}
+                </div>
+              ))
+            ) : (
+              <div className="col-span-full text-center py-12 text-muted-foreground">
+                No uploaded videos found. Please try again later.
+              </div>
+            )}
+            
+            {/* None card */}
+            <div
+              className={`relative aspect-[9/16] rounded-md overflow-hidden cursor-pointer border-2 border-dashed flex items-center justify-center ${
+                selectedUploadedVideo === "none" ? "border-black bg-gray-50" : "border-gray-300 bg-gray-50"
+              }`}
+              onClick={() => selectUploadedVideo("none")}
+            >
+              <div className="flex flex-col items-center justify-center text-center">
+                <X className="h-8 w-8 text-gray-400 mb-2" />
+                <span className="text-sm font-medium text-gray-600">None</span>
+              </div>
+              {selectedUploadedVideo === "none" && (
+                <div className="absolute top-2 right-2 h-6 w-6 rounded-full bg-black flex items-center justify-center">
+                  <Check className="h-4 w-4 text-white" />
+                </div>
+              )}
+            </div>
           </div>
         )}
       </>
@@ -482,6 +614,24 @@ export default function CreateCampaignPage() {
                 No demos found. Please try again later.
               </div>
             )}
+            
+            {/* None card */}
+            <div
+              className={`relative aspect-[9/16] rounded-md overflow-hidden cursor-pointer border-2 border-dashed flex items-center justify-center ${
+                selectedDemo === "none" ? "border-black bg-gray-50" : "border-gray-300 bg-gray-50"
+              }`}
+              onClick={() => selectDemo("none")}
+            >
+              <div className="flex flex-col items-center justify-center text-center">
+                <X className="h-8 w-8 text-gray-400 mb-2" />
+                <span className="text-sm font-medium text-gray-600">None</span>
+              </div>
+              {selectedDemo === "none" && (
+                <div className="absolute top-2 right-2 h-6 w-6 rounded-full bg-black flex items-center justify-center">
+                  <Check className="h-4 w-4 text-white" />
+                </div>
+              )}
+            </div>
           </div>
         )}
       </>
@@ -494,6 +644,7 @@ export default function CreateCampaignPage() {
         {step === "format" && renderFormatStep()}
         {step === "products" && renderProductsStep()}
         {step === "videos" && renderVideosStep()}
+        {step === "uploadedVideos" && renderUploadedVideosStep()}
         {step === "demos" && renderDemosStep()}
 
         <div className="flex gap-4">
@@ -513,6 +664,7 @@ export default function CreateCampaignPage() {
               isLoading ||
               (step === "products" && !selectedProduct) ||
               (step === "videos" && !selectedVideo) ||
+              (step === "uploadedVideos" && !selectedUploadedVideo) ||
               (step === "demos" && !selectedDemo)
             }
           >
