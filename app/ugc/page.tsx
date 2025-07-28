@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
+import { usePlan } from "@/hooks/usePlan"
 
 interface Video {
   id: string
@@ -138,11 +139,11 @@ export default function UGCAdCreator() {
   const [currentHookIndex, setCurrentHookIndex] = useState(0)
   const [demos, setDemos] = useState<Array<{ id: string; url: string }>>([])
   const [isLoading, setIsLoading] = useState(true)
-  const videoRefs = useRef({})
+  const videoRefs = useRef<{ [key: number]: HTMLVideoElement | null }>({})
   const [demovideos, setDemoVideos] = useState<Video[]>([])
   const [avatars, setAvatars] = useState<Array<{ id: string; url: string }>>([])
   const [ugc, setUgc] = useState<Array<{ id: string; url: string }>>([])
-  const [avatarsuploads, setAvatarsUploads] = useState([])
+  const [avatarsuploads, setAvatarsUploads] = useState<Array<{ id: string; url: string }>>([])
   const [generatingVideos, setGeneratingVideos] = useState<
     { id: string; status: "generating" | "pending" | "completed"; url?: string; task_id?: string }[]
   >([])
@@ -157,7 +158,7 @@ export default function UGCAdCreator() {
   const [isLoadingProducts, setIsLoadingProducts] = useState(false)
   const [isLoadingHooks, setIsLoadingHooks] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
-  const [userPlan, setUserPlan] = useState<Plan | null>(null)
+  const { plan: userPlan, hasRemainingVideos } = usePlan()
   const [disabledPlan, setDisabledPlan] = useState(false)
 
   // TikTok Modal States
@@ -221,35 +222,14 @@ export default function UGCAdCreator() {
     }
   }
 
-  const getCurrentPlan = async () => {
-    try {
-      const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
-      const userData = JSON.parse(localStorage.getItem("user") || "{}")
-      const jwtToken = localStorage.getItem("jwtToken") || "{}"
-
-      const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${jwtToken}`,
-        },
-        body: JSON.stringify({
-          email: userData?.user?.email,
-        }),
-      })
-      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
-      const data = await res.json()
-      setUserPlan(data.user_plan)
-      if (userPlan?.videos === 0) {
-        setDisabledPlan(true)
-      }
-    } catch (err) {
-      if (!userPlan || userPlan?.videos === 0) {
-        setDisabledPlan(true)
-      }
-      console.error("Error fetching current plan", err)
+  // Update disabled state based on plan
+  useEffect(() => {
+    if (!hasRemainingVideos) {
+      setDisabledPlan(true);
+    } else {
+      setDisabledPlan(false);
     }
-  }
+  }, [hasRemainingVideos]);
 
   const fetchProductHooks = async (productId: string) => {
     setIsLoadingHooks(true)
@@ -295,9 +275,7 @@ export default function UGCAdCreator() {
     }
   }
 
-  useEffect(() => {
-    getCurrentPlan()
-  }, [])
+  // Remove the undefined getCurrentPlan call - usePlan hook handles this
 
   useEffect(() => {
     fetchUserProducts()
@@ -1034,7 +1012,6 @@ export default function UGCAdCreator() {
                       selectedItem.url ? (
                         <video
                           src={selectedItem.url || "/placeholder-video.mp4"}
-                          alt="Preview"
                           width={350}
                           height={700}
                           className="w-full h-full object-cover"
@@ -1062,7 +1039,7 @@ export default function UGCAdCreator() {
                       />
                     )}
 <div
-  className={`absolute inset-0 flex ${getJustifyClass(selected)} justify-center
+  className={`absolute inset-0 flex ${getJustifyClass(selected as "top" | "middle" | "bottom")} justify-center
     ${selected === "bottom" ? "pb-16" : ""}
     ${selected === "top" ? "pt-16" : ""}
   `}
@@ -1157,7 +1134,7 @@ export default function UGCAdCreator() {
                           ...prev,
                           {
                             id: tempId,
-                            status: "generating",
+                            status: "generating" as const,
                           },
                         ]
 
@@ -1262,7 +1239,7 @@ export default function UGCAdCreator() {
           {/* Videos being generated */}
           {generatingVideos.map((video) => (
             <div key={video.id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
-              { console.log("video", video) }
+              {/* Video status: {video.status} */}
               {video.status === "completed" && (
                 <button
                   onClick={(e) => {
@@ -1339,7 +1316,7 @@ export default function UGCAdCreator() {
             <div className="w-1/2 bg-black flex items-center justify-center relative">
               <div className="w-[473px] h-[859px] bg-black rounded-lg overflow-hidden relative">
                 {getCurrentVideoUrl() ? (
-                  <video src={getCurrentVideoUrl()} className="w-full h-full object-cover" controls muted loop />
+                  <video src={getCurrentVideoUrl()!} className="w-full h-full object-cover" controls muted loop />
                 ) : (
                   <div className="w-full h-full bg-gradient-to-br from-purple-900 to-blue-900 flex items-center justify-center">
                     <div className="text-center text-white p-6">
@@ -1407,19 +1384,31 @@ export default function UGCAdCreator() {
                   <Label className="text-sm font-medium text-gray-700 mb-3 block">Allow users to</Label>
                   <div className="space-y-3">
                     <div className="flex items-center space-x-2">
-                      <Checkbox id="comment" checked={allowComment} onCheckedChange={setAllowComment} />
+                      <Checkbox 
+                        id="comment" 
+                        checked={allowComment} 
+                        onCheckedChange={(checked) => setAllowComment(checked === true)} 
+                      />
                       <Label htmlFor="comment" className="text-sm text-gray-600">
                         Comment
                       </Label>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <Checkbox id="duet" checked={allowDuet} onCheckedChange={setAllowDuet} />
+                      <Checkbox 
+                        id="duet" 
+                        checked={allowDuet} 
+                        onCheckedChange={(checked) => setAllowDuet(checked === true)} 
+                      />
                       <Label htmlFor="duet" className="text-sm text-gray-600">
                         Duet
                       </Label>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <Checkbox id="stitch" checked={allowStitch} onCheckedChange={setAllowStitch} />
+                      <Checkbox 
+                        id="stitch" 
+                        checked={allowStitch} 
+                        onCheckedChange={(checked) => setAllowStitch(checked === true)} 
+                      />
                       <Label htmlFor="stitch" className="text-sm text-gray-600">
                         Stitch
                       </Label>
@@ -1435,7 +1424,11 @@ export default function UGCAdCreator() {
 
                 {/* Music Usage Confirmation */}
                 <div className="flex items-start space-x-2">
-                  <Checkbox id="terms" checked={agreeToTerms} onCheckedChange={setAgreeToTerms} />
+                  <Checkbox 
+                    id="terms" 
+                    checked={agreeToTerms} 
+                    onCheckedChange={(checked) => setAgreeToTerms(checked === true)} 
+                  />
                   <Label htmlFor="terms" className="text-xs text-gray-600 leading-relaxed">
                     I agree to TikTok's{" "}
                     <span className="text-blue-600 underline cursor-pointer">Music Usage Confirmation</span>

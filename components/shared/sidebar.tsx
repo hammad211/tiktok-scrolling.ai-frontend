@@ -1,5 +1,5 @@
 "use client";
-import { useRouter } from "next/navigation"; // Add this at the top
+import { useRouter, usePathname } from "next/navigation";
 
 import {
   Home,
@@ -23,37 +23,22 @@ import type React from "react";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PlanModal } from "./plan-modal";
-
-interface Plan {
-  id: string;
-  avatars: number;
-  campaigns: number;
-  videos: number;
-  end_date: string;
-  payment_method: string;
-  plan: number;
-  plan_amount: string;
-  plan_interval: string;
-  plan_name: string;
-  start_date: string;
-  status: string;
-  stripe_customer_id: string;
-  stripe_price_id: string;
-  stripe_subscription_id: string;
-  user: number;
-}
+import { usePlan } from "@/hooks/usePlan";
+import { authManager } from "@/lib/auth";
 
 const Sidebar: React.FC = () => {
   const [activeItem, setActiveItem] = useState("home");
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showPlanModal, setShowPlanModal] = useState(false);
-  const [userPlan, setUserPlan] = useState<Plan | null>(null);
-  const [remainingDays, setRemainingDays] = useState(0);
+  const { plan: userPlan, remainingDays } = usePlan();
   const router = useRouter();
+  const pathname = usePathname();
 
   interface User {
     user: {
       email: string;
+      first_name?: string;
+      last_name?: string;
     };
   }
 
@@ -63,51 +48,30 @@ const Sidebar: React.FC = () => {
     setActiveItem(id);
   };
 
+  // Function to determine active item based on current pathname
+  const getActiveItemFromPathname = (path: string): string => {
+    if (path === "/dashboard") return "home";
+    if (path === "/videos") return "videos";
+    if (path === "/images") return "images";
+    if (path.startsWith("/dashboard/campaigns")) return "campaigns";
+    if (path === "/avatars") return "avatars";
+    if (path === "/ugc") return "hook-demo";
+    if (path.startsWith("/dashboard/settings")) return "settings";
+    return "home"; // default fallback
+  };
+
   useEffect(() => {
     const userStr = localStorage.getItem("user");
-    const jwtToken = localStorage.getItem("jwtToken");
     if (userStr) {
       setUser(JSON.parse(userStr));
     }
-
-    const getCurrentPlan = async () => {
-      try {
-        const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
-        const userData = JSON.parse(userStr || "{}");
-        const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${jwtToken}`
-          },
-          body: JSON.stringify({
-            email: userData?.user?.email,
-          }),
-        });
-        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-        const data = await res.json();
-        setUserPlan(data.user_plan);
-      } catch (err) {
-        console.error("Error fetching current plan", err);
-      }
-    };
-    getCurrentPlan();
   }, []);
 
+  // Update active item when pathname changes
   useEffect(() => {
-    if (userPlan) {
-      setRemainingDays(getRemainingDays());
-    }
-  }, [userPlan]);
-
-  const getRemainingDays = () => {
-    console.log("userPlan", userPlan);
-    const endDate = new Date(userPlan?.end_date || "");
-    const today = new Date();
-    const diffTime = Math.abs(endDate.getTime() - today.getTime());
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays;
-  };
+    const newActiveItem = getActiveItemFromPathname(pathname);
+    setActiveItem(newActiveItem);
+  }, [pathname]);
 
   return (
     <>
@@ -322,8 +286,7 @@ const Sidebar: React.FC = () => {
 
                     <button
                       onClick={() => {
-                        localStorage.removeItem("jwtToken");
-                        window.location.href = "/";
+                        authManager.logout();
                       }}
                       className="w-full flex items-center px-3 py-2 text-sm text-red-600 bg-red-50 hover:bg-red-100 rounded-md"
                     >
