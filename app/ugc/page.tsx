@@ -173,6 +173,10 @@ export default function UGCAdCreator() {
   const [discloseContent, setDiscloseContent] = useState(false)
   const [agreeToTerms, setAgreeToTerms] = useState(false)
   const [isTikTokPublishing, setIsTikTokPublishing] = useState(false)
+  
+  // Add state for connected TikTok accounts
+  const [connectedAccounts, setConnectedAccounts] = useState<any[]>([])
+  const [isLoadingAccounts, setIsLoadingAccounts] = useState(false)
 
   const selectedItem =
     selectedAvatar >= 0 && avatars[selectedAvatar]
@@ -184,6 +188,44 @@ export default function UGCAdCreator() {
     const jwtToken = localStorage.getItem("jwtToken") || "{}"
     const user = JSON.parse(localStorage.getItem("user") || "{}")
     return { jwtToken, user }
+  }
+
+  // Add function to fetch connected TikTok accounts
+  const fetchConnectedAccounts = async () => {
+    setIsLoadingAccounts(true)
+    try {
+      const { jwtToken, user } = getAuthDetails()
+      const response = await fetch(`${baseUrl}/get-all-accounts/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: user?.user?.email,
+        }),
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setConnectedAccounts(Array.isArray(data.accounts) ? data.accounts : [])
+        
+        // Set the selected account to the user's selected account or the first available account
+        if (user?.user?.selected_tiktok_account) {
+          setSelectedAccount(user.user.selected_tiktok_account.toString())
+        } else if (data.accounts && data.accounts.length > 0) {
+          setSelectedAccount(data.accounts[0].id.toString())
+        }
+      } else {
+        console.error("Failed to fetch connected accounts")
+        setConnectedAccounts([])
+      }
+    } catch (error) {
+      console.error("Error fetching connected accounts:", error)
+      setConnectedAccounts([])
+    } finally {
+      setIsLoadingAccounts(false)
+    }
   }
 
   const fetchUserProducts = async () => {
@@ -542,6 +584,10 @@ export default function UGCAdCreator() {
     fetchAvatarsUploads()
   }, [baseUrl])
 
+  useEffect(() => {
+    fetchConnectedAccounts()
+  }, [baseUrl])
+
   const goToNextHook = () => {
     if (hooks.length > 0) {
       const nextIndex = (currentHookIndex + 1) % hooks.length
@@ -610,6 +656,10 @@ export default function UGCAdCreator() {
       console.log("hii here")
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
       const user = JSON.parse(localStorage.getItem("user") || "{}")
+      
+      // Use the selected account from the modal
+      const selectedAccountId = selectedAccount !== "no-account" ? selectedAccount : null
+      
       const res = await fetch(`${baseUrl}/post-video/`, {
         method: "POST",
         headers: {
@@ -619,7 +669,8 @@ export default function UGCAdCreator() {
         body: JSON.stringify({
           video_id: videoId,
           email: user?.user?.email,
-          caption: caption
+          caption: caption,
+          selected_account_id: selectedAccountId // Send the selected account ID to backend
         }),
       })
 
@@ -1346,7 +1397,17 @@ export default function UGCAdCreator() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="@searchthetrend">devguru</SelectItem>
+                      {isLoadingAccounts ? (
+                        <SelectItem value="loading" disabled>Loading accounts...</SelectItem>
+                      ) : connectedAccounts.length > 0 ? (
+                        connectedAccounts.map((account) => (
+                          <SelectItem key={account.id} value={account.id.toString()}>
+                            {account.username}
+                          </SelectItem>
+                        ))
+                      ) : (
+                        <SelectItem value="no-account" disabled>No accounts connected</SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                 </div>

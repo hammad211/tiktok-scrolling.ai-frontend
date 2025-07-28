@@ -287,6 +287,10 @@ export default function CreateCampaignPage() {
 
     try {
       const tokenuser = JSON.parse(user || "{}")
+      
+      // Get the user's selected TikTok account
+      const selectedAccountId = tokenuser?.user?.selected_tiktok_account || null
+      
       const response = await fetch(`${baseUrl}/create-campaign/`, {
         method: "POST",
         headers: {
@@ -300,7 +304,8 @@ export default function CreateCampaignPage() {
           ...(selectedVideo !== "none" && { videoId: selectedVideo }),
           ...(selectedUploadedVideo !== "none" && { uploadedVideoId: selectedUploadedVideo }),
           name: selectedProductName,
-          description: selectedProductDescription
+          description: selectedProductDescription,
+          selected_tiktok_account_id: selectedAccountId // Include the selected TikTok account
         }),
       })
 

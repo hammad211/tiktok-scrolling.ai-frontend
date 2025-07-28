@@ -452,6 +452,8 @@ export default function CampaignPage() {
       const userRaw = localStorage.getItem("user")
       const tokenUser = userRaw ? JSON.parse(userRaw) : {}
       const jwtToken = localStorage.getItem("jwtToken") || ""
+      
+      // Update the user's selected account
       await fetch(`${baseUrl}/update-selected-account/`, {
         method: "POST",
         headers: {
@@ -463,10 +465,27 @@ export default function CampaignPage() {
           tiktok_account_id: accountId,
         }),
       })
-      // Optionally update user in localStorage
+      
+      // Update the campaign's selected account for video publishing
+      await fetch(`${baseUrl}/update-campaign/${campaign.id}/`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          selected_tiktok_account_id: accountId,
+        }),
+      })
+      
+      // Update user in localStorage
       tokenUser.user.selected_tiktok_account = accountId
       localStorage.setItem("user", JSON.stringify(tokenUser))
-    } catch {}
+      
+      console.log(`Campaign ${campaign.id} updated to use TikTok account ${accountId}`)
+    } catch (error) {
+      console.error("Error updating selected account:", error)
+    }
   }
 
   useEffect(() => {

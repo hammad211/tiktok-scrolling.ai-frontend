@@ -59,6 +59,10 @@ export default function ProductDemosPage() {
   } | null>(null)
   const [tiktokToken, setTiktokToken] = useState<string | null>(null)
 
+  // Add state for multiple TikTok accounts
+  const [connectedAccounts, setConnectedAccounts] = useState<any[]>([])
+  const [isLoadingAccounts, setIsLoadingAccounts] = useState(false)
+
   // Get JWT token and user from localStorage
   useEffect(() => {
     setJwtToken(localStorage.getItem("jwtToken") || "")
@@ -69,6 +73,10 @@ export default function ProductDemosPage() {
   useEffect(() => {
     if (jwtToken && user?.user?.email) {
       fetchUserProducts()
+      // Add a small delay to ensure user object is properly loaded
+      setTimeout(() => {
+        fetchConnectedAccounts()
+      }, 100)
     }
   }, [jwtToken, user])
 
@@ -176,6 +184,8 @@ export default function ProductDemosPage() {
 
           if (addAccountResponse.ok) {
             console.log("Account details stored successfully on backend")
+            // Refresh the connected accounts list
+            fetchConnectedAccounts()
           } else {
             console.error("Failed to store account details on backend")
           }
@@ -512,6 +522,46 @@ export default function ProductDemosPage() {
     window.location.href = auth_url
   }
 
+  // Add function to disconnect a specific account
+  const handleDisconnectAccount = async (accountId: string) => {
+    try {
+      // Get user email with fallback
+      let userEmail = user?.user?.email
+      if (!userEmail) {
+        const userRaw = localStorage.getItem("user")
+        const tokenUser = userRaw ? JSON.parse(userRaw) : {}
+        userEmail = tokenUser?.user?.email
+      }
+      
+      if (!userEmail) {
+        console.error("No user email found for disconnect")
+        return
+      }
+      
+      const response = await fetch(`${baseUrl}/disconnect-account/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: userEmail,
+          account_id: accountId,
+        }),
+      })
+
+      if (response.ok) {
+        // Refresh the accounts list
+        fetchConnectedAccounts()
+      } else {
+        const errorData = await response.json()
+        console.error("Failed to disconnect account:", errorData)
+      }
+    } catch (error) {
+      console.error("Error disconnecting account:", error)
+    }
+  }
+
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     const section = urlParams.get("section");
@@ -519,6 +569,57 @@ export default function ProductDemosPage() {
       setActiveSection(section as Section);
     }
   }, []);
+
+  // Add function to fetch connected accounts
+  const fetchConnectedAccounts = async () => {
+    setIsLoadingAccounts(true)
+    try {
+      console.log("Fetching connected accounts for user:", user)
+      console.log("User email:", user?.user?.email)
+      
+      // Fallback to get user from localStorage if user state is not available
+      let userEmail = user?.user?.email
+      if (!userEmail) {
+        const userRaw = localStorage.getItem("user")
+        const tokenUser = userRaw ? JSON.parse(userRaw) : {}
+        userEmail = tokenUser?.user?.email
+        console.log("Fallback user email:", userEmail)
+      }
+      
+      if (!userEmail) {
+        console.error("No user email found")
+        setConnectedAccounts([])
+        return
+      }
+      
+      const response = await fetch(`${baseUrl}/get-all-accounts/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: userEmail,
+        }),
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setConnectedAccounts(Array.isArray(data.accounts) ? data.accounts : [])
+      } else {
+        const errorData = await response.json()
+        console.error("Failed to fetch connected accounts:", errorData)
+        console.error("Response status:", response.status)
+        console.error("Email sent:", userEmail)
+        setConnectedAccounts([])
+      }
+    } catch (error) {
+      console.error("Error fetching connected accounts:", error)
+      setConnectedAccounts([])
+    } finally {
+      setIsLoadingAccounts(false)
+    }
+  }
 
   return (
     <div className="flex h-screen bg-[#f5f5f0] w-full">
@@ -903,49 +1004,58 @@ export default function ProductDemosPage() {
               <HelpCircle className="ml-2 h-5 w-5 text-gray-400" />
             </div>
             <p className="text-gray-500 mb-4">
-              To add more accounts signout from the connected account from tiktok.com and then sign in.
+              To add multiple TikTok accounts: Go to tiktok.com and sign out, then come back here and click 'Connect TikTok'.
             </p>
 
             <div className="space-y-6">
               <div className="bg-white rounded-lg border border-gray-200 p-6">
-                <h2 className="text-xl font-semibold mb-4">TikTok</h2>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xl font-semibold">TikTok</h2>
+                  <Button onClick={handleConnectTikTok} className="bg-[#000000] hover:bg-gray-900 text-white">
+                    + Connect TikTok
+                  </Button>
+                </div>
 
-                {tiktokAccount ? (
-                  <div className="flex items-center space-x-4">
-                    {tiktokAccount.avatar_url ? (
-                      <img
-                        src={tiktokAccount.avatar_url || "/placeholder.svg"}
-                        alt="TikTok Profile"
-                        className="w-16 h-16 rounded-full object-cover border border-gray-200"
-                      />
-                    ) : (
-                      <div className="w-16 h-16 rounded-full bg-gray-200 flex items-center justify-center">
-                        <span className="text-gray-500 text-xl">TT</span>
+                {isLoadingAccounts ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+                    <span className="ml-2 text-gray-500">Loading accounts...</span>
+                  </div>
+                ) : connectedAccounts.length > 0 ? (
+                  <div className="space-y-3">
+                    {connectedAccounts.map((account) => (
+                      <div key={account.id} className="flex items-center justify-between p-3 border border-gray-100 rounded-lg">
+                        <div className="flex items-center space-x-3">
+                          {account.avatar_url ? (
+                            <img
+                              src={account.avatar_url}
+                              alt={`${account.username} Profile`}
+                              className="w-10 h-10 rounded-full object-cover border border-gray-200"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center">
+                              <span className="text-gray-500 text-sm font-medium">
+                                {account.username ? account.username.charAt(0).toUpperCase() : "T"}
+                              </span>
+                            </div>
+                          )}
+                          <div>
+                            <h3 className="font-medium text-gray-900">{account.username}</h3>
+                            <p className="text-sm text-gray-500">Connected account</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                            onClick={() => handleDisconnectAccount(account.id.toString())}
+                          >
+                            Disconnect
+                          </Button>
+                        </div>
                       </div>
-                    )}
-
-                    <div className="flex-1">
-                      <h3 className="font-medium text-gray-900">{tiktokAccount.name}</h3>
-                    </div>
-
-                    <div className="flex space-x-2">
-                      <Button onClick={handleConnectTikTok} className="bg-[#000000] hover:bg-gray-900 text-white">
-                        Connect TikTok
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="text-red-500 hover:text-red-600 hover:bg-red-50"
-                        onClick={() => {
-                          localStorage.removeItem("tiktok_access_token")
-                          localStorage.removeItem("tiktok_account")
-                          localStorage.removeItem("tiktok_code")
-                          setTiktokAccount(null)
-                          setTiktokToken(null)
-                        }}
-                      >
-                        Disconnect
-                      </Button>
-                    </div>
+                    ))}
                   </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center py-8">
@@ -968,7 +1078,7 @@ export default function ProductDemosPage() {
                         <path d="M18 16v.01"></path>
                       </svg>
                     </div>
-                    <p className="text-gray-500 mb-4">No TikTok account connected</p>
+                    <p className="text-gray-500 mb-4">No TikTok accounts connected</p>
                     <Button onClick={handleConnectTikTok} className="bg-[#000000] hover:bg-gray-900 text-white">
                       Connect TikTok
                     </Button>
