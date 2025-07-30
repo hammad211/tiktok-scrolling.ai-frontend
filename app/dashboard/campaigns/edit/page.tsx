@@ -1,13 +1,16 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { ArrowLeft, Plus } from "lucide-react"
+import { ArrowLeft, Plus, ChevronDown, X, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Input } from "@/components/ui/input"
 import { useRouter } from "next/navigation"
 
 interface DemoVideo {
@@ -22,6 +25,31 @@ interface DemoVideo {
 interface GeneratingVideo {
   id: string
   status: "generating" | "pending"
+}
+
+interface Campaign {
+  id: string
+  name: string
+  status: string
+  taskId?: string
+  next_video_interval?: string[]
+  url?: string
+}
+
+interface UploadedVideo {
+  id: string
+  url: string
+}
+
+interface AIAvatar {
+  id: string
+  url: string
+}
+
+interface ProductDemo {
+  id: string
+  url: string
+  title?: string
 }
 
 const convertTo24HourFormat = (timeStr: string): string => {
@@ -44,7 +72,7 @@ const convertTo24HourFormat = (timeStr: string): string => {
 export default function CampaignPage() {
   const initializedRef = useRef(false)
   const justInitializedRef = useRef(false)
-  const [campaign, setCampaign] = useState(() => {
+  const [campaign, setCampaign] = useState<Campaign>(() => {
     const campaignRaw = localStorage.getItem("selectedCampaign")
     return campaignRaw ? JSON.parse(campaignRaw) : {}
   })
@@ -68,6 +96,43 @@ export default function CampaignPage() {
   // Add state for delete confirmation modal
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState<boolean>(false)
   const [isDeleting, setIsDeleting] = useState<boolean>(false)
+
+  // Add state for UGC Videos modal
+  const [isUGCModalOpen, setIsUGCModalOpen] = useState<boolean>(false)
+  const [uploadedVideos, setUploadedVideos] = useState<UploadedVideo[]>([])
+  const [aiAvatars, setAiAvatars] = useState<AIAvatar[]>([])
+  const [selectedVideos, setSelectedVideos] = useState<Set<string>>(new Set())
+  const [ugcLoading, setUgcLoading] = useState<boolean>(false)
+  const [ugcSaving, setUgcSaving] = useState<boolean>(false)
+  const [ugcGenerating, setUgcGenerating] = useState<boolean>(false)
+
+  // Add state for Product Demos modal
+  const [isDemosModalOpen, setIsDemosModalOpen] = useState<boolean>(false)
+  const [productDemos, setProductDemos] = useState<ProductDemo[]>([])
+  const [selectedDemos, setSelectedDemos] = useState<Set<string>>(new Set())
+  const [demosLoading, setDemosLoading] = useState<boolean>(false)
+  const [demosSaving, setDemosSaving] = useState<boolean>(false)
+  const [demosGenerating, setDemosGenerating] = useState<boolean>(false)
+
+  // Add state for Hooks modal
+  const [isHooksModalOpen, setIsHooksModalOpen] = useState<boolean>(false)
+  const [hooks, setHooks] = useState<string[]>([
+    "bruh i just found out how to actually sleep through the night without waking up every hour",
+    "oops am i the only one who didn't know how to get a good night's sleep until now?",
+    "ofc i just found the secret to actually getting quality sleep after struggling for years",
+    "when your friend finally spills how they get such good sleep every night",
+    "if you're always waking up tired i have the best hack for you",
+    "i just found the best life hack for consistently getting quality sleep",
+    "if you're trying to actually get decent sleep this year you need this",
+    "me yapping about how y'all need to stop settling for restless sleep...",
+    "bruh just found this out AFTER spending hundreds on sleep aids that didn't work"
+  ])
+  const [newHook, setNewHook] = useState<string>("")
+
+  // Add state for TikTok Captions modal
+  const [isCaptionsModalOpen, setIsCaptionsModalOpen] = useState<boolean>(false)
+  const [captions, setCaptions] = useState<string[]>([])
+  const [newCaption, setNewCaption] = useState<string>("")
 
   const [connectedAccounts, setConnectedAccounts] = useState<any[]>([])
 
@@ -172,7 +237,7 @@ export default function CampaignPage() {
           }
         } else {
           // Just update the status
-          setCampaign((prev) => ({
+          setCampaign((prev: Campaign) => ({
             ...prev,
             status: statusData.status,
           }))
@@ -188,6 +253,12 @@ export default function CampaignPage() {
     return () => {
       if (pollingIntervalRef.current) {
         clearInterval(pollingIntervalRef.current)
+      }
+      if (demoPollingIntervalRef.current) {
+        clearInterval(demoPollingIntervalRef.current)
+      }
+      if (ugcPollingIntervalRef.current) {
+        clearInterval(ugcPollingIntervalRef.current)
       }
     }
   }, [])
@@ -521,6 +592,457 @@ export default function CampaignPage() {
     fetchAccounts()
   }, [baseUrl])
 
+  // Add UGC Modal functions
+  const fetchUploadedVideos = async () => {
+    setUgcLoading(true)
+    try {
+      const tokenuser = JSON.parse(user || "{}")
+      const res = await fetch(`${baseUrl}/get-all-uploaded-videos-by-id/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: tokenuser?.user?.email,
+          latest: true,
+        }),
+      })
+
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+      const data = await res.json()
+      setUploadedVideos(data.uploaded_videos || [])
+    } catch (err) {
+      console.error("Error fetching uploaded videos", err)
+      setUploadedVideos([])
+    } finally {
+      setUgcLoading(false)
+    }
+  }
+
+  const fetchAIAvatars = async () => {
+    setUgcLoading(true)
+    try {
+      const tokenuser = JSON.parse(user || "{}")
+      const res = await fetch(`${baseUrl}/get-all-images/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: tokenuser?.user?.email,
+        }),
+      })
+
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+      const data = await res.json()
+      setAiAvatars(data.images || [])
+    } catch (err) {
+      console.error("Error fetching AI avatars", err)
+      setAiAvatars([])
+    } finally {
+      setUgcLoading(false)
+    }
+  }
+
+  const handleVideoSelect = (videoId: string) => {
+    setSelectedVideos(prev => {
+      const newSelected = new Set(prev)
+      if (newSelected.has(videoId)) {
+        newSelected.delete(videoId)
+      } else {
+        newSelected.add(videoId)
+      }
+      return newSelected
+    })
+  }
+
+  const handleUGCModalOpen = () => {
+    setIsUGCModalOpen(true)
+    fetchUploadedVideos()
+    fetchAIAvatars()
+  }
+
+  // UGC generation polling mechanism
+  const ugcPollingIntervalRef = useRef<NodeJS.Timeout | null>(null)
+
+  const startUGCGenerationPolling = () => {
+    // Clear any existing UGC polling interval
+    if (ugcPollingIntervalRef.current) {
+      clearInterval(ugcPollingIntervalRef.current)
+    }
+
+    // Set up new polling interval for UGC generation
+    ugcPollingIntervalRef.current = setInterval(async () => {
+      try {
+        const updatedCampaign = await fetchCampaign()
+        
+        // Check if campaign has a video URL (generation completed)
+        if (updatedCampaign && updatedCampaign.url) {
+          setUgcGenerating(false)
+          stopUGCGenerationPolling()
+        }
+        // If campaign status is no longer PENDING, stop polling
+        else if (updatedCampaign && updatedCampaign.status !== "PENDING") {
+          setUgcGenerating(false)
+          stopUGCGenerationPolling()
+        }
+      } catch (error) {
+        console.error("Error checking UGC generation status:", error)
+        // Stop polling on error after a reasonable time
+        setTimeout(() => {
+          setUgcGenerating(false)
+          stopUGCGenerationPolling()
+        }, 30000) // Stop after 30 seconds if there's an error
+      }
+    }, 5000) // Poll every 5 seconds
+  }
+
+  const stopUGCGenerationPolling = () => {
+    if (ugcPollingIntervalRef.current) {
+      clearInterval(ugcPollingIntervalRef.current)
+      ugcPollingIntervalRef.current = null
+    }
+  }
+
+  const handleSaveUGCVideos = async () => {
+    try {
+      setUgcSaving(true)
+      const jwtToken = localStorage.getItem("jwtToken")
+      const selectedVideosArray = Array.from(selectedVideos)
+      
+      // Save each selected uploaded video individually using the API format
+      for (const uploadedVideoId of selectedVideosArray) {
+        const res = await fetch(`${baseUrl}/update-uploaded-video-campaign/${campaign.id}/`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
+          body: JSON.stringify({
+            uploadedVideoId: parseInt(uploadedVideoId)
+          }),
+        })
+
+        if (!res.ok) {
+          throw new Error(`Failed to save uploaded video: ${res.status}`)
+        }
+      }
+      
+      console.log("Uploaded videos saved successfully:", selectedVideosArray)
+      
+      // Show generating state and close modal
+      setUgcGenerating(true)
+      setIsUGCModalOpen(false)
+      
+      // Start polling for campaign status updates
+      startUGCGenerationPolling()
+      
+    } catch (err) {
+      console.error("Error saving uploaded videos:", err)
+      setUgcSaving(false)
+      // You can add user notification here if needed
+    } finally {
+      setUgcSaving(false)
+    }
+  }
+
+  // Add Product Demos modal functions
+  const fetchProductDemos = async () => {
+    setDemosLoading(true)
+    try {
+      const tokenuser = JSON.parse(user || "{}")
+      const res = await fetch(`${baseUrl}/get-all-demos-by-id/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: tokenuser?.user?.email,
+        }),
+      })
+
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+      const data = await res.json()
+      setProductDemos(data.demos || [])
+    } catch (err) {
+      console.error("Error fetching product demos", err)
+      setProductDemos([])
+    } finally {
+      setDemosLoading(false)
+    }
+  }
+
+  const handleDemoSelect = (demoId: string) => {
+    setSelectedDemos(prev => {
+      const newSelected = new Set(prev)
+      if (newSelected.has(demoId)) {
+        newSelected.delete(demoId)
+      } else {
+        newSelected.add(demoId)
+      }
+      return newSelected
+    })
+  }
+
+  const handleDemosModalOpen = () => {
+    setIsDemosModalOpen(true)
+    fetchProductDemos()
+  }
+
+  // Demo generation polling mechanism
+  const demoPollingIntervalRef = useRef<NodeJS.Timeout | null>(null)
+
+  const startDemoGenerationPolling = () => {
+    // Clear any existing demo polling interval
+    if (demoPollingIntervalRef.current) {
+      clearInterval(demoPollingIntervalRef.current)
+    }
+
+    // Set up new polling interval for demo generation
+    demoPollingIntervalRef.current = setInterval(async () => {
+      try {
+        const updatedCampaign = await fetchCampaign()
+        
+        // Check if campaign has a video URL (generation completed)
+        if (updatedCampaign && updatedCampaign.url) {
+          setDemosGenerating(false)
+          stopDemoGenerationPolling()
+        }
+        // If campaign status is no longer PENDING, stop polling
+        else if (updatedCampaign && updatedCampaign.status !== "PENDING") {
+          setDemosGenerating(false)
+          stopDemoGenerationPolling()
+        }
+      } catch (error) {
+        console.error("Error checking demo generation status:", error)
+        // Stop polling on error after a reasonable time
+        setTimeout(() => {
+          setDemosGenerating(false)
+          stopDemoGenerationPolling()
+        }, 30000) // Stop after 30 seconds if there's an error
+      }
+    }, 5000) // Poll every 5 seconds
+  }
+
+  const stopDemoGenerationPolling = () => {
+    if (demoPollingIntervalRef.current) {
+      clearInterval(demoPollingIntervalRef.current)
+      demoPollingIntervalRef.current = null
+    }
+  }
+
+  const handleSaveProductDemos = async () => {
+    try {
+      setDemosSaving(true)
+      const jwtToken = localStorage.getItem("jwtToken")
+      const selectedDemoArray = Array.from(selectedDemos)
+      
+      // Save each selected demo individually using the API format
+      for (const demoId of selectedDemoArray) {
+        const res = await fetch(`${baseUrl}/update-demo-campaign/${campaign.id}/`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
+          body: JSON.stringify({
+            demoId: parseInt(demoId)
+          }),
+        })
+
+        if (!res.ok) {
+          throw new Error(`Failed to save demo: ${res.status}`)
+        }
+      }
+      
+      console.log("Demos saved successfully:", selectedDemoArray)
+      
+      // Show generating state and close modal
+      setDemosGenerating(true)
+      setIsDemosModalOpen(false)
+      
+      // Start polling for campaign status updates
+      startDemoGenerationPolling()
+      
+    } catch (err) {
+      console.error("Error saving demos:", err)
+      setDemosSaving(false)
+      // You can add user notification here if needed
+    } finally {
+      setDemosSaving(false)
+    }
+  }
+
+  // Add Hooks modal functions
+  const fetchCampaignHooks = async () => {
+    try {
+      const jwtToken = localStorage.getItem("jwtToken")
+      const res = await fetch(`${baseUrl}/get-campaign-hooks/${campaign.id}/`, {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+      })
+
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+      const data = await res.json()
+      setHooks(data.hooks || [])
+    } catch (err) {
+      console.error("Error fetching campaign hooks", err)
+      // Keep the existing sample hooks if API fails
+      setHooks([
+        "bruh i just found out how to actually sleep through the night without waking up every hour",
+        "oops am i the only one who didn't know how to get a good night's sleep until now?",
+        "ofc i just found the secret to actually getting quality sleep after struggling for years",
+        "when your friend finally spills how they get such good sleep every night",
+        "if you're always waking up tired i have the best hack for you",
+        "i just found the best life hack for consistently getting quality sleep",
+        "if you're trying to actually get decent sleep this year you need this",
+        "me yapping about how y'all need to stop settling for restless sleep...",
+        "bruh just found this out AFTER spending hundreds on sleep aids that didn't work"
+      ])
+    }
+  }
+
+  const handleHooksModalOpen = () => {
+    setIsHooksModalOpen(true)
+    fetchCampaignHooks()
+  }
+
+  const handleAddHook = () => {
+    if (newHook.trim()) {
+      setHooks(prev => [...prev, newHook.trim()])
+      setNewHook("")
+    }
+  }
+
+  const handleDeleteHook = (index: number) => {
+    setHooks(prev => prev.filter((_, i) => i !== index))
+  }
+
+  const handleSaveHooks = () => {
+    // Here you can handle saving hooks to API later
+    console.log("Saving hooks:", hooks)
+    setIsHooksModalOpen(false)
+  }
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      handleAddHook()
+    }
+  }
+
+  // Add TikTok Captions modal functions
+  const fetchCampaignCaptions = async () => {
+    try {
+      const jwtToken = localStorage.getItem("jwtToken")
+      const res = await fetch(`${baseUrl}/get-campaign-captions/${campaign.id}/`, {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+      })
+
+      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
+      const data = await res.json()
+      setCaptions(data.captions || [])
+    } catch (err) {
+      console.error("Error fetching campaign captions", err)
+      setCaptions([])
+    }
+  }
+
+  const handleCaptionsModalOpen = () => {
+    setIsCaptionsModalOpen(true)
+    fetchCampaignCaptions()
+  }
+
+  const handleAddCaption = () => {
+    if (newCaption.trim()) {
+      setCaptions(prev => [...prev, newCaption.trim()])
+      setNewCaption("")
+    }
+  }
+
+  const handleDeleteCaption = async (index: number) => {
+    const captionToDelete = captions[index]
+    
+    try {
+      const jwtToken = localStorage.getItem("jwtToken")
+      const res = await fetch(`${baseUrl}/delete-campaign-caption/${campaign.id}/`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          caption: captionToDelete
+        }),
+      })
+
+      if (!res.ok) {
+        throw new Error(`Failed to delete caption: ${res.status}`)
+      }
+
+      // Only remove from UI if API call succeeds
+      setCaptions(prev => prev.filter((_, i) => i !== index))
+      console.log("Caption deleted successfully:", captionToDelete)
+    } catch (err) {
+      console.error("Error deleting caption:", err)
+      // You can add user notification here if needed
+    }
+  }
+
+  const handleSaveCaptions = async () => {
+    try {
+      const jwtToken = localStorage.getItem("jwtToken")
+      
+      // Save each caption individually using the API format
+      for (const caption of captions) {
+        const res = await fetch(`${baseUrl}/update-campaign-caption/${campaign.id}/`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
+          body: JSON.stringify({
+            caption: caption
+          }),
+        })
+
+        if (!res.ok) {
+          throw new Error(`Failed to save caption: ${res.status}`)
+        }
+      }
+      
+      console.log("Captions saved successfully:", captions)
+      setIsCaptionsModalOpen(false)
+    } catch (err) {
+      console.error("Error saving captions:", err)
+      // You can add user notification here if needed
+    }
+  }
+
+  const handleCaptionKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      handleAddCaption()
+    }
+  }
+
+  const handleAddSampleCaptions = () => {
+    const sampleCaptions = [
+      "#fyp #sleeptips #lifehack",
+      "#sleepbetter #nightroutine #wellness",
+      "#insomniahelp #sleephacks #selfcare"
+    ]
+    setCaptions(prev => [...prev, ...sampleCaptions])
+  }
+
   return (
     <div className="container mx-auto p-6 max-w-6xl">
       <div className="mb-6">
@@ -555,9 +1077,34 @@ export default function CampaignPage() {
           </Button>
         </div>
         <div className="flex gap-3">
-          <Button variant="outline" className="bg-blue-500 text-white hover:bg-blue-600">
-            Edit details
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="bg-blue-500 text-white hover:bg-blue-600">
+                Edit details
+                <ChevronDown size={16} className="ml-2" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem onClick={() => setIsEditModalOpen(true)}>
+                Schedule
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleUGCModalOpen}>
+                UGC Avatars
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleDemosModalOpen}>
+                Demos
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleHooksModalOpen}>
+                Hooks
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleCaptionsModalOpen}>
+                TikTok Captions
+              </DropdownMenuItem>
+              {/* <DropdownMenuItem onClick={() => router.push("/dashboard/campaigns")}>
+                Sounds
+              </DropdownMenuItem> */}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button
             variant="outline"
             onClick={async () => {
@@ -693,7 +1240,7 @@ export default function CampaignPage() {
           <div className="text-center py-8 text-red-500">{error}</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {campaign?.status === "PENDING" ? (
+            {campaign?.status === "PENDING" || demosGenerating || ugcGenerating ? (
               <Card className="overflow-hidden">
                 <div className="relative aspect-[9/16] bg-gray-100 flex items-center justify-center">
                   <div className="text-center p-4">
@@ -717,7 +1264,9 @@ export default function CampaignPage() {
                         d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z"
                       ></path>
                     </svg>
-                    <p className="text-sm text-gray-600">{isPolling ? "Checking status..." : "Video Generating..."}</p>
+                    <p className="text-sm text-gray-600">
+                      {demosGenerating ? "Generating video with demos..." : ugcGenerating ? "Generating video with uploaded videos..." : isPolling ? "Checking status..." : "Video Generating..."}
+                    </p>
                   </div>
                 </div>
               </Card>
@@ -819,6 +1368,316 @@ export default function CampaignPage() {
               </Button>
             </DialogFooter>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* UGC Videos Modal */}
+      <Dialog open={isUGCModalOpen} onOpenChange={setIsUGCModalOpen}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-hidden">
+          <DialogHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+            <DialogTitle>Edit UGC Videos</DialogTitle>
+            <span className="text-sm text-gray-500">Page 1 of 3</span>
+          </DialogHeader>
+          
+          <Tabs defaultValue="uploaded-videos" className="w-full">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="uploaded-videos">Uploaded Videos</TabsTrigger>
+              <TabsTrigger value="custom-avatars">Custom AI Avatars</TabsTrigger>
+              <TabsTrigger value="default-ugc">Default UGC Avatars</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="uploaded-videos" className="mt-4">
+              <div className="max-h-96 overflow-y-auto">
+                {ugcLoading ? (
+                  <div className="flex justify-center items-center h-32">
+                    <div className="text-center">Loading uploaded videos...</div>
+                  </div>
+                ) : uploadedVideos.length === 0 ? (
+                  <div className="flex justify-center items-center h-32">
+                    <div className="text-center text-gray-500">No uploaded videos found</div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                    {uploadedVideos.map((video) => (
+                      <div key={video.id} className="relative group cursor-pointer">
+                        <div
+                          className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${
+                            selectedVideos.has(video.id)
+                              ? "border-blue-500 bg-blue-50"
+                              : "border-gray-200 hover:border-gray-300"
+                          }`}
+                          onClick={() => handleVideoSelect(video.id)}
+                        >
+                          <video
+                            src={video.url}
+                            className="w-full h-full object-cover"
+                            muted
+                            onMouseEnter={(e) => e.currentTarget.play()}
+                            onMouseLeave={(e) => e.currentTarget.pause()}
+                          />
+                          {selectedVideos.has(video.id) && (
+                            <div className="absolute top-2 right-2 bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center">
+                              ✓
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+            
+            <TabsContent value="custom-avatars" className="mt-4">
+              <div className="max-h-96 overflow-y-auto">
+                {ugcLoading ? (
+                  <div className="flex justify-center items-center h-32">
+                    <div className="text-center">Loading AI avatars...</div>
+                  </div>
+                ) : aiAvatars.length === 0 ? (
+                  <div className="flex justify-center items-center h-32">
+                    <div className="text-center text-gray-500">No AI avatars found</div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                    {aiAvatars.map((avatar) => (
+                      <div key={avatar.id} className="relative group cursor-pointer">
+                        <div
+                          className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${
+                            selectedVideos.has(avatar.id)
+                              ? "border-blue-500 bg-blue-50"
+                              : "border-gray-200 hover:border-gray-300"
+                          }`}
+                          onClick={() => handleVideoSelect(avatar.id)}
+                        >
+                          <img
+                            src={avatar.url}
+                            alt="AI Avatar"
+                            className="w-full h-full object-cover"
+                          />
+                          {selectedVideos.has(avatar.id) && (
+                            <div className="absolute top-2 right-2 bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center">
+                              ✓
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+            
+            <TabsContent value="default-ugc" className="mt-4">
+              <div className="max-h-96 overflow-y-auto">
+                <div className="flex justify-center items-center h-32">
+                  <div className="text-center text-gray-500">No default UGC avatars available</div>
+                </div>
+              </div>
+            </TabsContent>
+          </Tabs>
+          
+          <DialogFooter className="flex justify-end gap-3 mt-6">
+            <Button variant="outline" onClick={() => setIsUGCModalOpen(false)} disabled={ugcSaving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveUGCVideos} disabled={ugcSaving}>
+              {ugcSaving ? "Saving..." : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Hooks Modal */}
+      <Dialog open={isHooksModalOpen} onOpenChange={setIsHooksModalOpen}>
+        <DialogContent className="max-w-6xl max-h-[80vh] overflow-hidden">
+          <DialogHeader>
+            <DialogTitle>Edit Hooks</DialogTitle>
+          </DialogHeader>
+          
+          <div className="py-4">
+            <p className="text-sm text-gray-600 mb-6">
+              Your automation campaign will cycle through these hooks, choosing a random hook every time a video is generated.
+            </p>
+            
+            <div className="flex gap-2 mb-6">
+              <Input
+                placeholder="Add a new hook..."
+                value={newHook}
+                onChange={(e) => setNewHook(e.target.value)}
+                onKeyPress={handleKeyPress}
+                className="flex-1"
+              />
+              <Button onClick={handleAddHook} disabled={!newHook.trim()}>
+                Add Hook
+              </Button>
+            </div>
+            
+            <div className="max-h-80 overflow-y-auto space-y-3">
+              {hooks.map((hook, index) => (
+                <div
+                  key={index}
+                  className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg border"
+                >
+                  <div className="flex-1 text-sm">
+                    {hook}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleDeleteHook(index)}
+                    className="text-gray-400 hover:text-red-500 p-1"
+                  >
+                    <Trash2 size={16} />
+                  </Button>
+                </div>
+              ))}
+            </div>
+            
+            <div className="mt-6 text-sm text-gray-500">
+              {hooks.length} hooks
+            </div>
+          </div>
+          
+          <DialogFooter className="flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setIsHooksModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveHooks}>
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* TikTok Captions Modal */}
+      <Dialog open={isCaptionsModalOpen} onOpenChange={setIsCaptionsModalOpen}>
+        <DialogContent className="max-w-6xl max-h-[80vh] overflow-hidden">
+          <DialogHeader>
+            <DialogTitle>Edit TikTok Captions</DialogTitle>
+          </DialogHeader>
+          
+          <div className="py-4">
+            <p className="text-sm text-gray-600 mb-6">
+              If you have your campaign setup to automatically post to TikTok, your automation campaign will cycle through these captions, choosing a random caption to use every time a video is published
+            </p>
+            
+            <div className="flex gap-2 mb-6">
+              <Input
+                placeholder="Add a new caption..."
+                value={newCaption}
+                onChange={(e) => setNewCaption(e.target.value)}
+                onKeyPress={handleCaptionKeyPress}
+                className="flex-1"
+              />
+              <Button onClick={handleAddCaption} disabled={!newCaption.trim()}>
+                Add Caption
+              </Button>
+            </div>
+            
+            {captions.length === 0 ? (
+              <div className="text-center py-12">
+                <h3 className="text-lg font-medium mb-2">No captions available</h3>
+                <p className="text-gray-500 mb-4">Your TikTok captions will default to "#fyp"</p>
+                <Button variant="outline" onClick={handleAddSampleCaptions}>
+                  Add sample captions
+                </Button>
+              </div>
+            ) : (
+              <div className="max-h-80 overflow-y-auto space-y-3">
+                {captions.map((caption, index) => (
+                  <div
+                    key={index}
+                    className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg border"
+                  >
+                    <div className="flex-1 text-sm">
+                      {caption}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDeleteCaption(index)}
+                      className="text-gray-400 hover:text-red-500 p-1"
+                    >
+                      <Trash2 size={16} />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+            
+            <div className="mt-6 text-sm text-gray-500">
+              {captions.length} captions
+            </div>
+          </div>
+          
+          <DialogFooter className="flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setIsCaptionsModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveCaptions}>
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Product Demos Modal */}
+      <Dialog open={isDemosModalOpen} onOpenChange={setIsDemosModalOpen}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-hidden">
+          <DialogHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+            <DialogTitle>Edit Product Demos</DialogTitle>
+            <span className="text-sm text-gray-500">Page 1 of 1</span>
+          </DialogHeader>
+          
+          <div className="max-h-96 overflow-y-auto">
+            {demosLoading ? (
+              <div className="flex justify-center items-center h-32">
+                <div className="text-center">Loading product demos...</div>
+              </div>
+            ) : productDemos.length === 0 ? (
+              <div className="flex justify-center items-center h-32">
+                <div className="text-center text-gray-500">No product demos found</div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                {productDemos.map((demo) => (
+                  <div key={demo.id} className="relative group cursor-pointer">
+                    <div
+                      className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${
+                        selectedDemos.has(demo.id)
+                          ? "border-blue-500 bg-blue-50"
+                          : "border-gray-200 hover:border-gray-300"
+                      }`}
+                      onClick={() => handleDemoSelect(demo.id)}
+                    >
+                      <video
+                        src={demo.url}
+                        className="w-full h-full object-cover"
+                        muted
+                        onMouseEnter={(e) => e.currentTarget.play()}
+                        onMouseLeave={(e) => e.currentTarget.pause()}
+                      />
+                      {selectedDemos.has(demo.id) && (
+                        <div className="absolute top-2 right-2 bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center">
+                          ✓
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          
+          <DialogFooter className="flex justify-end gap-3 mt-6">
+            <Button variant="outline" onClick={() => setIsDemosModalOpen(false)} disabled={demosSaving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveProductDemos} disabled={demosSaving}>
+              {demosSaving ? "Saving..." : "Save"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

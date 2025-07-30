@@ -54,6 +54,7 @@ const Sidebar: React.FC = () => {
     if (path === "/videos") return "videos";
     if (path === "/images") return "images";
     if (path.startsWith("/dashboard/campaigns")) return "campaigns";
+    if (path.startsWith("/dashboard/ads-campaign")) return "ads-campaign";
     if (path === "/avatars") return "avatars";
     if (path === "/ugc") return "hook-demo";
     if (path.startsWith("/dashboard/settings")) return "settings";
@@ -132,6 +133,14 @@ const Sidebar: React.FC = () => {
               label="Campaigns"
               isActive={activeItem === "campaigns"}
               onClick={() => handleItemClick("campaigns")}
+            />
+            <NavItem
+              id="ads-campaign"
+              href="/dashboard/ads-campaign"
+              icon={<Share2 size={18} />}
+              label="Ads Campaign"
+              isActive={activeItem === "ads-campaign"}
+              onClick={() => handleItemClick("ads-campaign")}
             />
           </div>
 

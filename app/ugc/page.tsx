@@ -228,6 +228,14 @@ export default function UGCAdCreator() {
     }
   }
 
+  // Add function to handle account selection change
+  const handleAccountChange = async (accountId: string) => {
+    // Only update the local state for this posting session
+    // DO NOT update the user's default account
+    setSelectedAccount(accountId)
+    console.log(`Selected account for this post: ${accountId}`)
+  }
+
   const fetchUserProducts = async () => {
     setIsLoadingProducts(true)
     try {
@@ -651,6 +659,8 @@ export default function UGCAdCreator() {
     console.log("Current generatingVideos state:", generatingVideos)
   }, [generatingVideos])
 
+  // Posts a video to TikTok using the selected account for this specific post
+  // This does NOT change the user's default account preference
   const postVideo = async (videoId: string) => {
     try {
       console.log("hii here")
@@ -1392,7 +1402,8 @@ export default function UGCAdCreator() {
                 {/* Select Account */}
                 <div>
                   <Label className="text-sm font-medium text-gray-700 mb-2 block">Select account</Label>
-                  <Select value={selectedAccount} onValueChange={setSelectedAccount}>
+                  {/* Note: This selection is only for this post, it does not change the user's default account */}
+                  <Select value={selectedAccount} onValueChange={handleAccountChange}>
                     <SelectTrigger className="w-full">
                       <SelectValue />
                     </SelectTrigger>
