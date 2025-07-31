@@ -173,6 +173,10 @@ export default function UGCAdCreator() {
   const [discloseContent, setDiscloseContent] = useState(false)
   const [agreeToTerms, setAgreeToTerms] = useState(false)
   const [isTikTokPublishing, setIsTikTokPublishing] = useState(false)
+  
+  // Add state for connected TikTok accounts
+  const [connectedAccounts, setConnectedAccounts] = useState<any[]>([])
+  const [isLoadingAccounts, setIsLoadingAccounts] = useState(false)
 
   const selectedItem =
     selectedAvatar >= 0 && avatars[selectedAvatar]
@@ -184,6 +188,52 @@ export default function UGCAdCreator() {
     const jwtToken = localStorage.getItem("jwtToken") || "{}"
     const user = JSON.parse(localStorage.getItem("user") || "{}")
     return { jwtToken, user }
+  }
+
+  // Add function to fetch connected TikTok accounts
+  const fetchConnectedAccounts = async () => {
+    setIsLoadingAccounts(true)
+    try {
+      const { jwtToken, user } = getAuthDetails()
+      const response = await fetch(`${baseUrl}/get-all-accounts/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: user?.user?.email,
+        }),
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setConnectedAccounts(Array.isArray(data.accounts) ? data.accounts : [])
+        
+        // Set the selected account to the user's selected account or the first available account
+        if (user?.user?.selected_tiktok_account) {
+          setSelectedAccount(user.user.selected_tiktok_account.toString())
+        } else if (data.accounts && data.accounts.length > 0) {
+          setSelectedAccount(data.accounts[0].id.toString())
+        }
+      } else {
+        console.error("Failed to fetch connected accounts")
+        setConnectedAccounts([])
+      }
+    } catch (error) {
+      console.error("Error fetching connected accounts:", error)
+      setConnectedAccounts([])
+    } finally {
+      setIsLoadingAccounts(false)
+    }
+  }
+
+  // Add function to handle account selection change
+  const handleAccountChange = async (accountId: string) => {
+    // Only update the local state for this posting session
+    // DO NOT update the user's default account
+    setSelectedAccount(accountId)
+    console.log(`Selected account for this post: ${accountId}`)
   }
 
   const fetchUserProducts = async () => {
@@ -323,7 +373,7 @@ export default function UGCAdCreator() {
       localStorage.removeItem("selectedImageId")
       const user = JSON.parse(localStorage.getItem("user") || "{}")
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
-      const res = await fetch(`${baseUrl}/get-all-videos/`, {
+      const res = await fetch(`${baseUrl}/get-all-ugc-videos/`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwtToken}` },
         body: JSON.stringify({ email: user?.user?.email }),
@@ -366,19 +416,44 @@ export default function UGCAdCreator() {
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
 
       const intervalId = setInterval(async () => {
-        const statusRes = await fetch(`${baseUrl}/check-ad-video-status/${taskId}/`, {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${jwtToken}`,
-          },
-        })
+        let statusData: any
+        
+        try {
+          const statusRes = await fetch(`${baseUrl}/check-ad-video-status/${taskId}/`, {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${jwtToken}`,
+            },
+          })
 
-        if (!statusRes.ok) {
-          throw new Error("Failed to check video status")
+          if (!statusRes.ok) {
+            // Check if it's a 404 error with "Media not found"
+            if (statusRes.status === 404) {
+              const errorData = await statusRes.json()
+              if (errorData.error === "Media not found") {
+                console.log("Media not found for task:", taskId, "- stopping polling")
+                clearInterval(intervalId)
+                
+                // Remove the video from generating list
+                setGeneratingVideos((prev: any) => {
+                  const updated = prev.filter((video: any) => video.id !== tempId)
+                  updateLocalStorage(updated)
+                  return updated
+                })
+                
+                return
+              }
+            }
+            throw new Error("Failed to check video status")
+          }
+
+          statusData = await statusRes.json()
+          console.log("Video status:", statusData)
+        } catch (error) {
+          console.error("Error checking video status:", error)
+          // Don't clear interval for network errors, continue polling
+          return
         }
-
-        const statusData = await statusRes.json()
-        console.log("Video status:", statusData)
 
         if (statusData.status === "SUCCEEDED") {
           clearInterval(intervalId)
@@ -542,6 +617,10 @@ export default function UGCAdCreator() {
     fetchAvatarsUploads()
   }, [baseUrl])
 
+  useEffect(() => {
+    fetchConnectedAccounts()
+  }, [baseUrl])
+
   const goToNextHook = () => {
     if (hooks.length > 0) {
       const nextIndex = (currentHookIndex + 1) % hooks.length
@@ -605,27 +684,37 @@ export default function UGCAdCreator() {
     console.log("Current generatingVideos state:", generatingVideos)
   }, [generatingVideos])
 
+  // Posts a video to TikTok using the selected account for this specific post
+  // This does NOT change the user's default account preference
   const postVideo = async (videoId: string) => {
     try {
       console.log("hii here")
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
       const user = JSON.parse(localStorage.getItem("user") || "{}")
-      const res = await fetch(`${baseUrl}/post-video/`, {
+      
+      // Use the selected account from the modal
+      const selectedAccountId = selectedAccount !== "no-account" ? selectedAccount : null
+      
+      const res = await fetch(`${baseUrl}/post-ugc-video/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${jwtToken}`,
         },
         body: JSON.stringify({
-          video_id: videoId,
+          ugc_video_id: videoId,
           email: user?.user?.email,
-          caption: caption
+          caption: caption,
+          selected_account_id: selectedAccountId // Send the selected account ID to backend
         }),
       })
 
       if (!res.ok) {
         throw new Error("Failed to publish video")
       }
+
+      const responseData = await res.json()
+      console.log("UGC video posted successfully:", responseData.message)
 
       //getData("get-all-demos-by-id", "videos")
     } catch (error) {
@@ -1143,7 +1232,7 @@ export default function UGCAdCreator() {
                         return updated
                       })
 
-                      const res = await fetch(`${baseUrl}/create-video/`, {
+                      const res = await fetch(`${baseUrl}/create-ugc-video/`, {
                         method: "POST",
                         headers: {
                           "Content-Type": "application/json",
@@ -1341,12 +1430,23 @@ export default function UGCAdCreator() {
                 {/* Select Account */}
                 <div>
                   <Label className="text-sm font-medium text-gray-700 mb-2 block">Select account</Label>
-                  <Select value={selectedAccount} onValueChange={setSelectedAccount}>
+                  {/* Note: This selection is only for this post, it does not change the user's default account */}
+                  <Select value={selectedAccount} onValueChange={handleAccountChange}>
                     <SelectTrigger className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="@searchthetrend">devguru</SelectItem>
+                      {isLoadingAccounts ? (
+                        <SelectItem value="loading" disabled>Loading accounts...</SelectItem>
+                      ) : connectedAccounts.length > 0 ? (
+                        connectedAccounts.map((account) => (
+                          <SelectItem key={account.id} value={account.id.toString()}>
+                            {account.username}
+                          </SelectItem>
+                        ))
+                      ) : (
+                        <SelectItem value="no-account" disabled>No accounts connected</SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                 </div>
