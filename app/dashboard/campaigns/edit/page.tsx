@@ -34,22 +34,40 @@ interface Campaign {
   taskId?: string
   next_video_interval?: string[]
   url?: string
+  selected_tiktok_account?: number
+  generated_videos?: {
+    id: number
+    status: string
+    url: string
+    file: string
+    created_at: string
+    duration: number
+  }[]
 }
 
 interface UploadedVideo {
-  id: string
+  id: number
   url: string
+  file?: string
+  created_at?: string
+  selected?: boolean
 }
 
 interface AIAvatar {
-  id: string
+  id: number
   url: string
+  file?: string
+  created_at?: string
+  duration?: number
+  selected?: boolean
 }
 
 interface ProductDemo {
-  id: string
+  id: number
   url: string
-  title?: string
+  file?: string
+  created_at?: string
+  selected?: boolean
 }
 
 const convertTo24HourFormat = (timeStr: string): string => {
@@ -116,7 +134,7 @@ export default function CampaignPage() {
 
   // Add state for Hooks modal
   const [isHooksModalOpen, setIsHooksModalOpen] = useState<boolean>(false)
-  const [hooks, setHooks] = useState<string[]>([
+  const [hooks, setHooks] = useState<(string | {id: number, text: string, created_at: string, source: string})[]>([
     "bruh i just found out how to actually sleep through the night without waking up every hour",
     "oops am i the only one who didn't know how to get a good night's sleep until now?",
     "ofc i just found the secret to actually getting quality sleep after struggling for years",
@@ -576,11 +594,10 @@ export default function CampaignPage() {
         if (!res.ok) throw new Error("Failed to fetch TikTok accounts")
         const data = await res.json()
         setConnectedAccounts(Array.isArray(data.accounts) ? data.accounts : [])
-        // Set selected account from user if available
-        if (tokenUser?.user?.selected_tiktok_account) {
-          setSelectedAccount(tokenUser.user.selected_tiktok_account.toString())
-        } else if (data.accounts && data.accounts.length > 0) {
-          setSelectedAccount(data.accounts[0].id.toString())
+        
+        // Set selected account based on campaign's selected_tiktok_account
+        if (campaign?.selected_tiktok_account) {
+          setSelectedAccount(campaign.selected_tiktok_account.toString())
         } else {
           setSelectedAccount("no-account")
         }
@@ -590,57 +607,53 @@ export default function CampaignPage() {
       }
     }
     fetchAccounts()
-  }, [baseUrl])
+  }, [baseUrl, campaign?.selected_tiktok_account])
 
   // Add UGC Modal functions
-  const fetchUploadedVideos = async () => {
+  const fetchCampaignVideos = async () => {
     setUgcLoading(true)
     try {
-      const tokenuser = JSON.parse(user || "{}")
-      const res = await fetch(`${baseUrl}/get-all-uploaded-videos-by-id/`, {
-        method: "POST",
+      const res = await fetch(`${baseUrl}/get-campaign-videos/${campaign.id}/`, {
+        method: "GET",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${jwtToken}`,
         },
-        body: JSON.stringify({
-          email: tokenuser?.user?.email,
-          latest: true,
-        }),
       })
 
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
       const data = await res.json()
-      setUploadedVideos(data.uploaded_videos || [])
+      
+      // Set uploaded videos with selection status
+      setUploadedVideos(data.uploaded_videos?.videos || [])
+      
+      // Set UGC videos with selection status  
+      setAiAvatars(data.ugc_videos?.videos || [])
+      
+      // Pre-select videos based on API response
+      const preSelectedVideos = new Set<string>()
+      
+      // Add selected uploaded videos
+      data.uploaded_videos?.videos?.forEach((video: UploadedVideo) => {
+        if (video.selected) {
+          preSelectedVideos.add(video.id.toString())
+        }
+      })
+      
+      // Add selected UGC videos
+      data.ugc_videos?.videos?.forEach((video: AIAvatar) => {
+        if (video.selected) {
+          preSelectedVideos.add(video.id.toString())
+        }
+      })
+      
+      setSelectedVideos(preSelectedVideos)
+      
     } catch (err) {
-      console.error("Error fetching uploaded videos", err)
+      console.error("Error fetching campaign videos", err)
       setUploadedVideos([])
-    } finally {
-      setUgcLoading(false)
-    }
-  }
-
-  const fetchAIAvatars = async () => {
-    setUgcLoading(true)
-    try {
-      const tokenuser = JSON.parse(user || "{}")
-      const res = await fetch(`${baseUrl}/get-all-images/`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${jwtToken}`,
-        },
-        body: JSON.stringify({
-          email: tokenuser?.user?.email,
-        }),
-      })
-
-      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
-      const data = await res.json()
-      setAiAvatars(data.images || [])
-    } catch (err) {
-      console.error("Error fetching AI avatars", err)
       setAiAvatars([])
+      setSelectedVideos(new Set())
     } finally {
       setUgcLoading(false)
     }
@@ -660,8 +673,7 @@ export default function CampaignPage() {
 
   const handleUGCModalOpen = () => {
     setIsUGCModalOpen(true)
-    fetchUploadedVideos()
-    fetchAIAvatars()
+    fetchCampaignVideos()
   }
 
   // UGC generation polling mechanism
@@ -712,25 +724,35 @@ export default function CampaignPage() {
       const jwtToken = localStorage.getItem("jwtToken")
       const selectedVideosArray = Array.from(selectedVideos)
       
-      // Save each selected uploaded video individually using the API format
-      for (const uploadedVideoId of selectedVideosArray) {
-        const res = await fetch(`${baseUrl}/update-uploaded-video-campaign/${campaign.id}/`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${jwtToken}`,
-          },
-          body: JSON.stringify({
-            uploadedVideoId: parseInt(uploadedVideoId)
-          }),
-        })
-
-        if (!res.ok) {
-          throw new Error(`Failed to save uploaded video: ${res.status}`)
-        }
-      }
+      // Separate UGC videos and uploaded videos based on which tab they came from
+      const ugcVideoIds = aiAvatars
+        .filter(video => selectedVideosArray.includes(video.id.toString()))
+        .map(video => video.id)
       
-      console.log("Uploaded videos saved successfully:", selectedVideosArray)
+      const uploadedVideoIds = uploadedVideos
+        .filter(video => selectedVideosArray.includes(video.id.toString()))
+        .map(video => video.id)
+      
+      // Save all selected videos in a single API call
+      const res = await fetch(`${baseUrl}/update-uploaded-video-campaign/${campaign.id}/`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          ugcVideoIds: ugcVideoIds,
+          uploadedVideoIds: uploadedVideoIds
+        }),
+      })
+
+      if (!res.ok) {
+        throw new Error(`Failed to save campaign videos: ${res.status}`)
+      }
+
+      const responseData = await res.json()
+      console.log("Campaign videos saved successfully:", responseData.message)
+      console.log("Updated video arrays:", responseData.updated_video_arrays)
       
       // Show generating state and close modal
       setUgcGenerating(true)
@@ -740,7 +762,7 @@ export default function CampaignPage() {
       startUGCGenerationPolling()
       
     } catch (err) {
-      console.error("Error saving uploaded videos:", err)
+      console.error("Error saving campaign videos:", err)
       setUgcSaving(false)
       // You can add user notification here if needed
     } finally {
@@ -752,24 +774,36 @@ export default function CampaignPage() {
   const fetchProductDemos = async () => {
     setDemosLoading(true)
     try {
-      const tokenuser = JSON.parse(user || "{}")
-      const res = await fetch(`${baseUrl}/get-all-demos-by-id/`, {
-        method: "POST",
+      const res = await fetch(`${baseUrl}/get-campaign-demo-videos/${campaign.id}/`, {
+        method: "GET",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${jwtToken}`,
         },
-        body: JSON.stringify({
-          email: tokenuser?.user?.email,
-        }),
       })
 
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
       const data = await res.json()
-      setProductDemos(data.demos || [])
+      
+      // Set demo videos with selection status
+      setProductDemos(data.demo_videos?.videos || [])
+      
+      // Pre-select demos based on API response
+      const preSelectedDemos = new Set<string>()
+      
+      // Add selected demo videos
+      data.demo_videos?.videos?.forEach((demo: ProductDemo) => {
+        if (demo.selected) {
+          preSelectedDemos.add(demo.id.toString())
+        }
+      })
+      
+      setSelectedDemos(preSelectedDemos)
+      
     } catch (err) {
-      console.error("Error fetching product demos", err)
+      console.error("Error fetching campaign demo videos", err)
       setProductDemos([])
+      setSelectedDemos(new Set())
     } finally {
       setDemosLoading(false)
     }
@@ -838,37 +872,47 @@ export default function CampaignPage() {
     try {
       setDemosSaving(true)
       const jwtToken = localStorage.getItem("jwtToken")
-      const selectedDemoArray = Array.from(selectedDemos)
+      const selectedDemoArray = Array.from(selectedDemos).map(id => parseInt(id))
       
-      // Save each selected demo individually using the API format
-      for (const demoId of selectedDemoArray) {
-        const res = await fetch(`${baseUrl}/update-demo-campaign/${campaign.id}/`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${jwtToken}`,
-          },
-          body: JSON.stringify({
-            demoId: parseInt(demoId)
-          }),
-        })
+      // Save all selected demos in a single API call
+      const res = await fetch(`${baseUrl}/update-demo-campaign/${campaign.id}/`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          demoVideoIds: selectedDemoArray
+        }),
+      })
 
-        if (!res.ok) {
-          throw new Error(`Failed to save demo: ${res.status}`)
-        }
+      if (!res.ok) {
+        throw new Error(`Failed to save demo videos: ${res.status}`)
+      }
+
+      const responseData = await res.json()
+      console.log("Demo videos response:", responseData.message)
+      
+      if (responseData.status === "processing") {
+        console.log("Demo video processing started with task ID:", responseData.task_id)
+        console.log("Updated demo video arrays:", responseData.updated_video_arrays)
+        
+        // Show generating state and close modal
+        setDemosGenerating(true)
+        setIsDemosModalOpen(false)
+        
+        // Start polling for campaign status updates
+        startDemoGenerationPolling()
+        
+      } else if (responseData.status === "no_change") {
+        console.log("Demo videos already used in campaign:", responseData.demo_video_ids)
+        
+        // Close modal without generating state since no processing needed
+        setIsDemosModalOpen(false)
       }
       
-      console.log("Demos saved successfully:", selectedDemoArray)
-      
-      // Show generating state and close modal
-      setDemosGenerating(true)
-      setIsDemosModalOpen(false)
-      
-      // Start polling for campaign status updates
-      startDemoGenerationPolling()
-      
     } catch (err) {
-      console.error("Error saving demos:", err)
+      console.error("Error saving demo videos:", err)
       setDemosSaving(false)
       // You can add user notification here if needed
     } finally {
@@ -924,10 +968,38 @@ export default function CampaignPage() {
     setHooks(prev => prev.filter((_, i) => i !== index))
   }
 
-  const handleSaveHooks = () => {
-    // Here you can handle saving hooks to API later
-    console.log("Saving hooks:", hooks)
-    setIsHooksModalOpen(false)
+  const handleSaveHooks = async () => {
+    try {
+      const jwtToken = localStorage.getItem("jwtToken")
+      
+      // Convert hooks to strings for API
+      const hookTexts = hooks.map(hook => typeof hook === 'string' ? hook : hook.text)
+      
+      const res = await fetch(`${baseUrl}/update-campaign-hooks/${campaign.id}/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          hooks: hookTexts
+        }),
+      })
+
+      if (!res.ok) {
+        const errorData = await res.json()
+        throw new Error(errorData.error || "Failed to save hooks")
+      }
+
+      const responseData = await res.json()
+      console.log("Campaign hooks saved successfully:", responseData.message)
+      console.log("Total hooks:", responseData.total_hooks)
+      
+      setIsHooksModalOpen(false)
+    } catch (err) {
+      console.error("Error saving hooks:", err)
+      setError(err instanceof Error ? err.message : "Failed to save hooks. Please try again.")
+    }
   }
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -1207,18 +1279,17 @@ export default function CampaignPage() {
         <Card className="p-6">
           <h3 className="text-lg font-semibold mb-4">Auto-publishing</h3>
           <RadioGroup value={selectedAccount} onValueChange={handleAccountChange} className="space-y-3">
-            {connectedAccounts && connectedAccounts.length > 0 ? (
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no-account" id="no-account" />
+              <Label htmlFor="no-account">No Account</Label>
+            </div>
+            {connectedAccounts && connectedAccounts.length > 0 && (
               connectedAccounts.map((account) => (
                 <div className="flex items-center space-x-2" key={account.id}>
                   <RadioGroupItem value={account.id.toString()} id={`account-${account.id}`} />
                   <Label htmlFor={`account-${account.id}`}>{account.username}</Label>
                 </div>
               ))
-            ) : (
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="no-account" id="no-account" />
-                <Label htmlFor="no-account">No Account</Label>
-              </div>
             )}
           </RadioGroup>
           <Button
@@ -1270,6 +1341,24 @@ export default function CampaignPage() {
                   </div>
                 </div>
               </Card>
+            ) : campaign?.generated_videos && campaign.generated_videos.length > 0 ? (
+              campaign.generated_videos
+                .filter(video => video.status === "SUCCEEDED")
+                .map((video, index) => (
+                  <Card key={video.id} className="overflow-hidden">
+                    <div className="relative aspect-[9/16] bg-gray-100">
+                      <video 
+                        src={video.url} 
+                        controls 
+                        className="w-full h-full object-cover"
+                        preload="metadata"
+                      />
+                      <div className="absolute top-2 left-2 bg-black bg-opacity-70 text-white px-2 py-1 rounded text-xs">
+                        Video {index + 1}
+                      </div>
+                    </div>
+                  </Card>
+                ))
             ) : campaign?.url ? (
               <Card className="overflow-hidden">
                 <div className="relative aspect-[9/16] bg-gray-100">
@@ -1277,7 +1366,7 @@ export default function CampaignPage() {
                 </div>
               </Card>
             ) : (
-              <div className="col-span-full text-center py-8 text-gray-500">No video found</div>
+              <div className="col-span-full text-center py-8 text-gray-500">No videos found</div>
             )}
           </div>
         )}
@@ -1375,14 +1464,30 @@ export default function CampaignPage() {
       <Dialog open={isUGCModalOpen} onOpenChange={setIsUGCModalOpen}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-hidden">
           <DialogHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-            <DialogTitle>Edit UGC Videos</DialogTitle>
-            <span className="text-sm text-gray-500">Page 1 of 3</span>
+            <DialogTitle>Edit Campaign Videos</DialogTitle>
+            <span className="text-sm text-gray-500">
+              {selectedVideos.size} selected
+            </span>
           </DialogHeader>
           
           <Tabs defaultValue="uploaded-videos" className="w-full">
             <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="uploaded-videos">Uploaded Videos</TabsTrigger>
-              <TabsTrigger value="custom-avatars">Custom AI Avatars</TabsTrigger>
+              <TabsTrigger value="uploaded-videos">
+                Uploaded Videos
+                {uploadedVideos.length > 0 && (
+                  <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full">
+                    {uploadedVideos.filter(v => selectedVideos.has(v.id.toString())).length}/{uploadedVideos.length}
+                  </span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="custom-avatars">
+                UGC Videos
+                {aiAvatars.length > 0 && (
+                  <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full">
+                    {aiAvatars.filter(v => selectedVideos.has(v.id.toString())).length}/{aiAvatars.length}
+                  </span>
+                )}
+              </TabsTrigger>
               <TabsTrigger value="default-ugc">Default UGC Avatars</TabsTrigger>
             </TabsList>
             
@@ -1390,7 +1495,7 @@ export default function CampaignPage() {
               <div className="max-h-96 overflow-y-auto">
                 {ugcLoading ? (
                   <div className="flex justify-center items-center h-32">
-                    <div className="text-center">Loading uploaded videos...</div>
+                    <div className="text-center">Loading campaign videos...</div>
                   </div>
                 ) : uploadedVideos.length === 0 ? (
                   <div className="flex justify-center items-center h-32">
@@ -1402,11 +1507,11 @@ export default function CampaignPage() {
                       <div key={video.id} className="relative group cursor-pointer">
                         <div
                           className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${
-                            selectedVideos.has(video.id)
+                            selectedVideos.has(video.id.toString())
                               ? "border-blue-500 bg-blue-50"
                               : "border-gray-200 hover:border-gray-300"
                           }`}
-                          onClick={() => handleVideoSelect(video.id)}
+                          onClick={() => handleVideoSelect(video.id.toString())}
                         >
                           <video
                             src={video.url}
@@ -1415,7 +1520,7 @@ export default function CampaignPage() {
                             onMouseEnter={(e) => e.currentTarget.play()}
                             onMouseLeave={(e) => e.currentTarget.pause()}
                           />
-                          {selectedVideos.has(video.id) && (
+                          {selectedVideos.has(video.id.toString()) && (
                             <div className="absolute top-2 right-2 bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center">
                               ✓
                             </div>
@@ -1432,11 +1537,11 @@ export default function CampaignPage() {
               <div className="max-h-96 overflow-y-auto">
                 {ugcLoading ? (
                   <div className="flex justify-center items-center h-32">
-                    <div className="text-center">Loading AI avatars...</div>
+                    <div className="text-center">Loading campaign videos...</div>
                   </div>
                 ) : aiAvatars.length === 0 ? (
                   <div className="flex justify-center items-center h-32">
-                    <div className="text-center text-gray-500">No AI avatars found</div>
+                    <div className="text-center text-gray-500">No UGC videos found</div>
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
@@ -1444,18 +1549,20 @@ export default function CampaignPage() {
                       <div key={avatar.id} className="relative group cursor-pointer">
                         <div
                           className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${
-                            selectedVideos.has(avatar.id)
+                            selectedVideos.has(avatar.id.toString())
                               ? "border-blue-500 bg-blue-50"
                               : "border-gray-200 hover:border-gray-300"
                           }`}
-                          onClick={() => handleVideoSelect(avatar.id)}
+                          onClick={() => handleVideoSelect(avatar.id.toString())}
                         >
-                          <img
+                          <video
                             src={avatar.url}
-                            alt="AI Avatar"
                             className="w-full h-full object-cover"
+                            muted
+                            onMouseEnter={(e) => e.currentTarget.play()}
+                            onMouseLeave={(e) => e.currentTarget.pause()}
                           />
-                          {selectedVideos.has(avatar.id) && (
+                          {selectedVideos.has(avatar.id.toString()) && (
                             <div className="absolute top-2 right-2 bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center">
                               ✓
                             </div>
@@ -1520,7 +1627,7 @@ export default function CampaignPage() {
                   className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg border"
                 >
                   <div className="flex-1 text-sm">
-                    {hook}
+                    {typeof hook === 'string' ? hook : hook.text}
                   </div>
                   <Button
                     variant="ghost"
@@ -1626,18 +1733,20 @@ export default function CampaignPage() {
       <Dialog open={isDemosModalOpen} onOpenChange={setIsDemosModalOpen}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-hidden">
           <DialogHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-            <DialogTitle>Edit Product Demos</DialogTitle>
-            <span className="text-sm text-gray-500">Page 1 of 1</span>
+            <DialogTitle>Edit Demo Videos</DialogTitle>
+            <span className="text-sm text-gray-500">
+              {selectedDemos.size} selected
+            </span>
           </DialogHeader>
           
           <div className="max-h-96 overflow-y-auto">
             {demosLoading ? (
               <div className="flex justify-center items-center h-32">
-                <div className="text-center">Loading product demos...</div>
+                <div className="text-center">Loading demo videos...</div>
               </div>
             ) : productDemos.length === 0 ? (
               <div className="flex justify-center items-center h-32">
-                <div className="text-center text-gray-500">No product demos found</div>
+                <div className="text-center text-gray-500">No demo videos found</div>
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
@@ -1645,11 +1754,11 @@ export default function CampaignPage() {
                   <div key={demo.id} className="relative group cursor-pointer">
                     <div
                       className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${
-                        selectedDemos.has(demo.id)
+                        selectedDemos.has(demo.id.toString())
                           ? "border-blue-500 bg-blue-50"
                           : "border-gray-200 hover:border-gray-300"
                       }`}
-                      onClick={() => handleDemoSelect(demo.id)}
+                      onClick={() => handleDemoSelect(demo.id.toString())}
                     >
                       <video
                         src={demo.url}
@@ -1658,7 +1767,7 @@ export default function CampaignPage() {
                         onMouseEnter={(e) => e.currentTarget.play()}
                         onMouseLeave={(e) => e.currentTarget.pause()}
                       />
-                      {selectedDemos.has(demo.id) && (
+                      {selectedDemos.has(demo.id.toString()) && (
                         <div className="absolute top-2 right-2 bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center">
                           ✓
                         </div>

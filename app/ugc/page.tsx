@@ -373,7 +373,7 @@ export default function UGCAdCreator() {
       localStorage.removeItem("selectedImageId")
       const user = JSON.parse(localStorage.getItem("user") || "{}")
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
-      const res = await fetch(`${baseUrl}/get-all-videos/`, {
+      const res = await fetch(`${baseUrl}/get-all-ugc-videos/`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwtToken}` },
         body: JSON.stringify({ email: user?.user?.email }),
@@ -416,19 +416,44 @@ export default function UGCAdCreator() {
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
 
       const intervalId = setInterval(async () => {
-        const statusRes = await fetch(`${baseUrl}/check-ad-video-status/${taskId}/`, {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${jwtToken}`,
-          },
-        })
+        let statusData: any
+        
+        try {
+          const statusRes = await fetch(`${baseUrl}/check-ad-video-status/${taskId}/`, {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${jwtToken}`,
+            },
+          })
 
-        if (!statusRes.ok) {
-          throw new Error("Failed to check video status")
+          if (!statusRes.ok) {
+            // Check if it's a 404 error with "Media not found"
+            if (statusRes.status === 404) {
+              const errorData = await statusRes.json()
+              if (errorData.error === "Media not found") {
+                console.log("Media not found for task:", taskId, "- stopping polling")
+                clearInterval(intervalId)
+                
+                // Remove the video from generating list
+                setGeneratingVideos((prev: any) => {
+                  const updated = prev.filter((video: any) => video.id !== tempId)
+                  updateLocalStorage(updated)
+                  return updated
+                })
+                
+                return
+              }
+            }
+            throw new Error("Failed to check video status")
+          }
+
+          statusData = await statusRes.json()
+          console.log("Video status:", statusData)
+        } catch (error) {
+          console.error("Error checking video status:", error)
+          // Don't clear interval for network errors, continue polling
+          return
         }
-
-        const statusData = await statusRes.json()
-        console.log("Video status:", statusData)
 
         if (statusData.status === "SUCCEEDED") {
           clearInterval(intervalId)
@@ -670,14 +695,14 @@ export default function UGCAdCreator() {
       // Use the selected account from the modal
       const selectedAccountId = selectedAccount !== "no-account" ? selectedAccount : null
       
-      const res = await fetch(`${baseUrl}/post-video/`, {
+      const res = await fetch(`${baseUrl}/post-ugc-video/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${jwtToken}`,
         },
         body: JSON.stringify({
-          video_id: videoId,
+          ugc_video_id: videoId,
           email: user?.user?.email,
           caption: caption,
           selected_account_id: selectedAccountId // Send the selected account ID to backend
@@ -687,6 +712,9 @@ export default function UGCAdCreator() {
       if (!res.ok) {
         throw new Error("Failed to publish video")
       }
+
+      const responseData = await res.json()
+      console.log("UGC video posted successfully:", responseData.message)
 
       //getData("get-all-demos-by-id", "videos")
     } catch (error) {
@@ -1204,7 +1232,7 @@ export default function UGCAdCreator() {
                         return updated
                       })
 
-                      const res = await fetch(`${baseUrl}/create-video/`, {
+                      const res = await fetch(`${baseUrl}/create-ugc-video/`, {
                         method: "POST",
                         headers: {
                           "Content-Type": "application/json",
