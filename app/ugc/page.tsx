@@ -17,7 +17,6 @@ import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { usePlan } from "@/hooks/usePlan"
 import { showNotification } from "@/lib/utils"
-import { authenticatedFetch, getTikTokToken, getUserFromStorage } from "@/lib/authUtils";
 
 interface Video {
   id: string
@@ -187,17 +186,22 @@ export default function UGCAdCreator() {
         ? ugc[selectedUgc]
         : null
   const getAuthDetails = () => {
-    const user = getUserFromStorage();
-    return { user };
+    const jwtToken = localStorage.getItem("jwtToken") || "{}"
+    const user = JSON.parse(localStorage.getItem("user") || "{}")
+    return { jwtToken, user }
   }
 
   // Add function to fetch connected TikTok accounts
   const fetchConnectedAccounts = async () => {
     setIsLoadingAccounts(true)
     try {
-      const { user } = getAuthDetails()
-      const response = await authenticatedFetch(`${baseUrl}/get-all-accounts/`, {
+      const { jwtToken, user } = getAuthDetails()
+      const response = await fetch(`${baseUrl}/get-all-accounts/`, {
         method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
         body: JSON.stringify({
           email: user?.user?.email,
         }),
@@ -236,10 +240,14 @@ export default function UGCAdCreator() {
   const fetchUserProducts = async () => {
     setIsLoadingProducts(true)
     try {
-      const { user } = getAuthDetails()
+      const { jwtToken, user } = getAuthDetails()
 
-      const response = await authenticatedFetch(`${baseUrl}/products/user/`, {
+      const response = await fetch(`${baseUrl}/products/user/`, {
         method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
         body: JSON.stringify({
           email: user?.user?.email,
         }),
@@ -277,10 +285,14 @@ export default function UGCAdCreator() {
   const fetchProductHooks = async (productId: string) => {
     setIsLoadingHooks(true)
     try {
-      const { user } = getAuthDetails()
+      const { jwtToken, user } = getAuthDetails()
 
-      const response = await authenticatedFetch(`${baseUrl}/products/hooks/`, {
+      const response = await fetch(`${baseUrl}/products/hooks/`, {
         method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
         body: JSON.stringify({
           email: user?.user?.email,
           product_id: productId,
@@ -324,10 +336,15 @@ export default function UGCAdCreator() {
     const fetchDemos = async () => {
       try {
         setIsLoading(true)
-        const user = getUserFromStorage();
+        const jwtToken = localStorage.getItem("jwtToken") || "{}"
+        const user = JSON.parse(localStorage.getItem("user") || "{}")
 
-        const res = await authenticatedFetch(`${baseUrl}/get-all-demos-by-id/`, {
+        const res = await fetch(`${baseUrl}/get-all-demos-by-id/`, {
           method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
           body: JSON.stringify({
             email: user?.user?.email,
             latest: true,
@@ -355,9 +372,11 @@ export default function UGCAdCreator() {
   const getData = async (endpoint: string, method: "images" | "videos") => {
     try {
       localStorage.removeItem("selectedImageId")
-      const user = getUserFromStorage();
-      const res = await authenticatedFetch(`${baseUrl}/get-all-ugc-videos/`, {
+      const user = JSON.parse(localStorage.getItem("user") || "{}")
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+      const res = await fetch(`${baseUrl}/get-all-ugc-videos/`, {
         method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwtToken}` },
         body: JSON.stringify({ email: user?.user?.email }),
       })
 
@@ -395,14 +414,17 @@ export default function UGCAdCreator() {
 
   const pollVideoStatus = async (taskId: number, tempId: string) => {
     try {
-      const user = getUserFromStorage();
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
 
       const intervalId = setInterval(async () => {
         let statusData: any
         
         try {
-          const statusRes = await authenticatedFetch(`${baseUrl}/check-ad-video-status/${taskId}/`, {
+          const statusRes = await fetch(`${baseUrl}/check-ad-video-status/${taskId}/`, {
             method: "GET",
+            headers: {
+              Authorization: `Bearer ${jwtToken}`,
+            },
           })
 
           if (!statusRes.ok) {
@@ -500,10 +522,15 @@ export default function UGCAdCreator() {
   useEffect(() => {
     const fetchAvatars = async () => {
       try {
-        const user = getUserFromStorage();
+        const jwtToken = localStorage.getItem("jwtToken") || "{}"
+        const user = JSON.parse(localStorage.getItem("user") || "{}")
 
-        const res = await authenticatedFetch(`${baseUrl}/get-all-avatars/`, {
+        const res = await fetch(`${baseUrl}/get-all-avatars/`, {
           method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
           body: JSON.stringify({
             email: user?.user?.email,
           }),
@@ -528,10 +555,15 @@ export default function UGCAdCreator() {
   useEffect(() => {
     const fetchUgc = async () => {
       try {
-        const user = getUserFromStorage();
+        const jwtToken = localStorage.getItem("jwtToken") || "{}"
+        const user = JSON.parse(localStorage.getItem("user") || "{}")
 
-        const res = await authenticatedFetch(`${baseUrl}/get-all-ugc/`, {
+        const res = await fetch(`${baseUrl}/get-all-ugc/`, {
           method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
           body: JSON.stringify({
             email: user?.user?.email,
           }),
@@ -556,10 +588,15 @@ export default function UGCAdCreator() {
   useEffect(() => {
     const fetchAvatarsUploads = async () => {
       try {
-        const user = getUserFromStorage();
+        const jwtToken = localStorage.getItem("jwtToken") || "{}"
+        const user = JSON.parse(localStorage.getItem("user") || "{}")
 
-        const res = await authenticatedFetch(`${baseUrl}/get-all-avatars-by-id/`, {
+        const res = await fetch(`${baseUrl}/get-all-avatars-by-id/`, {
           method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
           body: JSON.stringify({
             email: user?.user?.email,
           }),
@@ -653,13 +690,18 @@ export default function UGCAdCreator() {
   const postVideo = async (videoId: string) => {
     try {
       console.log("hii here")
-      const { user } = getAuthDetails()
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+      const user = JSON.parse(localStorage.getItem("user") || "{}")
       
       // Use the selected account from the modal
       const selectedAccountId = selectedAccount !== "no-account" ? selectedAccount : null
       
-      const res = await authenticatedFetch(`${baseUrl}/post-ugc-video/`, {
+      const res = await fetch(`${baseUrl}/post-ugc-video/`, {
         method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
         body: JSON.stringify({
           ugc_video_id: videoId,
           email: user?.user?.email,
@@ -1183,7 +1225,8 @@ export default function UGCAdCreator() {
                     // Generate a temporary ID for tracking this video generation
                     const tempId = `temp-${Date.now()}`
                     try {
-                      const { user } = getAuthDetails()
+                      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+                      const user = JSON.parse(localStorage.getItem("user") || "{}")
 
                       // Add to generating videos with status "generating" initially
                       setGeneratingVideos((prev) => {
@@ -1200,8 +1243,12 @@ export default function UGCAdCreator() {
                         return updated
                       })
 
-                      const res = await authenticatedFetch(`${baseUrl}/create-ugc-video/`, {
+                      const res = await fetch(`${baseUrl}/create-ugc-video/`, {
                         method: "POST",
+                        headers: {
+                          "Content-Type": "application/json",
+                          Authorization: `Bearer ${jwtToken}`,
+                        },
                         body: JSON.stringify({
                           email: user?.user?.email,
                           hook: hookText,

@@ -1,31 +1,24 @@
-import { authenticatedFetch, getTikTokToken, getUserFromStorage } from "@/lib/authUtils";
-
 // Utility to fetch connected TikTok accounts and selected account
 export async function fetchConnectedAccounts(baseUrl: string, jwtToken: string, userRaw: string) {
-  try {
-    const tokenUser = userRaw ? JSON.parse(userRaw) : {}
-    const response = await authenticatedFetch(`${baseUrl}/get-all-accounts/`, {
-      method: "POST",
-      body: JSON.stringify({ email: tokenUser?.user?.email }),
-    })
-
-    if (!response.ok) {
-      throw new Error("Failed to fetch TikTok accounts")
-    }
-
-    const data = await response.json()
-    const accounts = Array.isArray(data.accounts) ? data.accounts : []
-    let selectedAccount = "no-account"
-    if (tokenUser?.user?.selected_tiktok_account) {
-      selectedAccount = tokenUser.user.selected_tiktok_account.toString()
-    } else if (accounts.length > 0) {
-      selectedAccount = accounts[0].id.toString()
-    }
-    return { accounts, selectedAccount }
-  } catch (error) {
-    console.error("Error fetching connected accounts:", error)
-    return { accounts: [], selectedAccount: "no-account" }
+  const tokenUser = userRaw ? JSON.parse(userRaw) : {}
+  const res = await fetch(`${baseUrl}/get-all-accounts/`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${jwtToken}`,
+    },
+    body: JSON.stringify({ email: tokenUser?.user?.email }),
+  })
+  if (!res.ok) throw new Error("Failed to fetch TikTok accounts")
+  const data = await res.json()
+  const accounts = Array.isArray(data.accounts) ? data.accounts : []
+  let selectedAccount = "no-account"
+  if (tokenUser?.user?.selected_tiktok_account) {
+    selectedAccount = tokenUser.user.selected_tiktok_account.toString()
+  } else if (accounts.length > 0) {
+    selectedAccount = accounts[0].id.toString()
   }
+  return { accounts, selectedAccount }
 }
 
 // Utility to get the selected account's access token for video publishing
@@ -39,48 +32,28 @@ export async function getSelectedAccountAccessToken(baseUrl: string, jwtToken: s
       return null
     }
     
-    // Use the new TikTok authentication system
-    const accessToken = await getTikTokToken(selectedAccountId.toString())
-    return accessToken
+    const res = await fetch(`${baseUrl}/get-account-access-token/`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${jwtToken}`,
+      },
+      body: JSON.stringify({ 
+        email: tokenUser?.user?.email,
+        account_id: selectedAccountId 
+      }),
+    })
+    
+    if (!res.ok) {
+      console.error("Failed to get account access token")
+      return null
+    }
+    
+    const data = await res.json()
+    return data.access_token || null
   } catch (error) {
     console.error("Error getting selected account access token:", error)
     return null
-  }
-}
-
-// Enhanced utility to get TikTok token with automatic refresh
-export async function getTikTokTokenWithRefresh(accountId?: string): Promise<string | null> {
-  try {
-    return await getTikTokToken(accountId)
-  } catch (error) {
-    console.error("Error getting TikTok token with refresh:", error)
-    return null
-  }
-}
-
-// Utility to validate TikTok token and refresh if needed
-export async function validateAndRefreshTikTokToken(accountId?: string): Promise<boolean> {
-  try {
-    const token = await getTikTokToken(accountId)
-    return !!token
-  } catch (error) {
-    console.error("Error validating TikTok token:", error)
-    return false
-  }
-}
-
-// Utility to make TikTok API requests with automatic token handling
-export async function makeTikTokApiRequest(
-  url: string,
-  options: RequestInit = {},
-  accountId?: string
-): Promise<Response> {
-  try {
-    const { authenticatedTikTokRequest } = await import("@/lib/authUtils")
-    return await authenticatedTikTokRequest(url, options, accountId)
-  } catch (error) {
-    console.error("Error making TikTok API request:", error)
-    throw error
   }
 }
 

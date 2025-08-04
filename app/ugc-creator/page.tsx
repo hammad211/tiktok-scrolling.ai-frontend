@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { cn, showNotification } from "@/lib/utils"
 import { useRouter } from "next/navigation"
-import { getAuthToken, authenticatedFetch, getUserFromStorage } from "@/lib/authUtils"
 
 // Updated Image interface to include prompt
 interface Image {
@@ -46,8 +45,14 @@ export default function ImageToVideoPage() {
   const [newVideoAdded, setNewVideoAdded] = useState(false)
 
   // Get user from localStorage (with safety check for SSR)
+  const getUserFromStorage = () => {
+    if (typeof window !== "undefined") {
+      return JSON.parse(localStorage.getItem("user") || "{}")
+    }
+    return {}
+  }
+
   const user = getUserFromStorage()
-  
   useEffect(() => {
     if (typeof window !== "undefined") {
       const storedImageId = localStorage.getItem("selectedImageId")
@@ -133,26 +138,30 @@ export default function ImageToVideoPage() {
   const fetchImages = async () => {
     setIsLoadingImages(true)
     try {
-      const response = await authenticatedFetch(`${baseUrl}/get-all-images/`, {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+      const res = await fetch(`${baseUrl}/get-all-images/`, {
         method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
         body: JSON.stringify({
           email: user?.user?.email,
         }),
       })
 
-      if (!response.ok) {
+      if (!res.ok) {
         throw new Error("Failed to fetch images")
       }
 
-      const responseData = await response.json()
+      const response = await res.json()
 
       // Store all images
-      setAllImages(responseData.images || [])
+      setAllImages(response.images || [])
 
       // First page will be set by the useEffect
     } catch (error) {
       console.error("Error fetching images:", error)
-      showNotification('Error', 'Failed to fetch images. Please try again.', 'error')
     } finally {
       setIsLoadingImages(false)
     }
@@ -160,8 +169,13 @@ export default function ImageToVideoPage() {
 
   const fetchVideosByImage = async (imageId: string) => {
     try {
-      const response = await authenticatedFetch(`${baseUrl}/get-videos-by-image/`, {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+      const response = await fetch(`${baseUrl}/get-videos-by-image/`, {
         method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
         body: JSON.stringify({
           email: user?.user?.email,
           selected_image_id: imageId,
@@ -213,8 +227,13 @@ export default function ImageToVideoPage() {
   // Check video generation status
   const checkVideoStatus = async (id: string) => {
     try {
-      const response = await authenticatedFetch(`${baseUrl}/get-video-from-id/`, {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+      const response = await fetch(`${baseUrl}/get-video-from-id/`, {
         method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
         body: JSON.stringify({
           id: id,
           email: user?.user?.email,
@@ -291,8 +310,13 @@ export default function ImageToVideoPage() {
       const idToDelete = selectedImage.id
 
       // Make the delete request
-      const response = await authenticatedFetch(`${baseUrl}/gallery/delete/${idToDelete}/`, {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+      const response = await fetch(`${baseUrl}/gallery/delete/${idToDelete}/`, {
         method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${jwtToken}`
+        },
       })
 
       if (!response.ok) {
@@ -327,7 +351,6 @@ export default function ImageToVideoPage() {
       }
     } catch (error) {
       console.error("Error deleting image:", error)
-      showNotification('Error', 'Failed to delete image. Please try again.', 'error')
     }
   }
   const handleGenerate = async () => {
@@ -336,8 +359,13 @@ export default function ImageToVideoPage() {
     setIsGenerating(true)
     try {
       console.log("Sending request to generate video with:", videoPrompt)
-      const response = await authenticatedFetch(`${baseUrl}/generate-video-from-image/`, {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}";
+      const response = await fetch(`${baseUrl}/generate-video-from-image/`, {
         method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${jwtToken}`
+        },
         body: JSON.stringify({
           prompt: videoPrompt,
           negative_prompt: negativePrompt,
