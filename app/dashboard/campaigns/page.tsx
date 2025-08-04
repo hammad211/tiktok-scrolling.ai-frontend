@@ -8,9 +8,26 @@ import { useRouter } from "next/navigation"
 interface Campaign {
   id: string
   name: string
-  next_video_interval: string
+  next_video_interval: string[]
   status: "RUNNING" | "PAUSED" | "COMPLETED" | "SUCCEEDED" | "PENDING"
   task_id: string // Make sure we have taskId for status checking
+}
+
+const convertTo24HourFormat = (timeStr: string): string => {
+  if (!timeStr) return ""
+  const match = timeStr.match(/(\d{1,2}):(\d{2})\s?(AM|PM)?/i)
+  if (!match) return ""
+
+  let hours = Number.parseInt(match[1], 10)
+  const minutes = Number.parseInt(match[2], 10)
+  const period = match[3]?.toUpperCase()
+
+  if (period === "PM" && hours < 12) {
+    hours += 12
+  } else if (period === "AM" && hours === 12) {
+    hours = 0
+  }
+  return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`
 }
 
 export default function CampaignsPage() {
@@ -24,6 +41,16 @@ export default function CampaignsPage() {
 
   useEffect(() => {
     fetchCampaigns()
+  }, [])
+
+  // Update next video times every minute
+  useEffect(() => {
+    const interval = setInterval(() => {
+      // Force re-render to update the calculated times
+      setCampaigns(prev => [...prev])
+    }, 60000) // Update every minute
+
+    return () => clearInterval(interval)
   }, [])
 
   // Set up polling for pending campaigns
@@ -129,6 +156,52 @@ export default function CampaignsPage() {
     router.push("/dashboard/create/campaign")
   }
 
+  const calculateNextVideoTime = (campaign: Campaign): string => {
+    if (!campaign.next_video_interval || !Array.isArray(campaign.next_video_interval)) {
+      return "N/A"
+    }
+
+    const now = new Date()
+    let minDiff = Number.POSITIVE_INFINITY
+
+    if (campaign.next_video_interval.length === 0) {
+      return "N/A"
+    }
+
+    campaign.next_video_interval.forEach((timeStr: string) => {
+      if (!timeStr) return
+      const twentyFourHourTime = convertTo24HourFormat(timeStr)
+      if (!twentyFourHourTime) return
+
+      const [hoursStr, minutesStr] = twentyFourHourTime.split(":")
+      const hours = Number.parseInt(hoursStr, 10)
+      const minutes = Number.parseInt(minutesStr, 10)
+
+      if (isNaN(hours) || isNaN(minutes)) return
+
+      const scheduledTime = new Date(now)
+      scheduledTime.setHours(hours, minutes, 0, 0)
+
+      if (scheduledTime < now) {
+        scheduledTime.setDate(scheduledTime.getDate() + 1)
+      }
+
+      const diff = scheduledTime.getTime() - now.getTime()
+      if (diff < minDiff) {
+        minDiff = diff
+      }
+    })
+
+    if (minDiff === Number.POSITIVE_INFINITY) {
+      return "N/A"
+    }
+
+    const diffHours = Math.floor(minDiff / (1000 * 60 * 60))
+    const diffMinutes = Math.floor((minDiff % (1000 * 60 * 60)) / (1000 * 60))
+
+    return diffHours > 0 ? `${diffHours}h ${diffMinutes}m` : `${diffMinutes}m`
+  }
+
   const navigateToEditCampaign = (campaign: Campaign) => {
     localStorage.setItem("selectedCampaign", JSON.stringify(campaign))
     router.push("/dashboard/campaigns/edit")
@@ -177,11 +250,33 @@ export default function CampaignsPage() {
                             : campaign.status}
                     </div>
                   </div>
-                  <p className="text-sm text-muted-foreground">Next video in minutes</p>
+                  <p className="text-sm text-muted-foreground">Next video in {calculateNextVideoTime(campaign)}</p>
                   <div className="mt-4 bg-muted rounded-md h-48 flex items-center justify-center">
-                    <p className="text-sm text-muted-foreground">
-                      Next video in minutes
-                    </p>
+                    <div className="text-center">
+                      <p className="text-sm text-muted-foreground mb-2">Scheduled times:</p>
+                      <div className="flex flex-wrap gap-1 justify-center">
+                        {Array.isArray(campaign.next_video_interval) && campaign.next_video_interval.length > 0 ? (
+                          campaign.next_video_interval.map((interval: string, index: number) => {
+                            const time = new Date(`1970-01-01T${convertTo24HourFormat(interval)}:00`)
+                            const formattedTime = time.toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              hour12: true,
+                            })
+                            return (
+                              <span
+                                key={index}
+                                className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded"
+                              >
+                                {formattedTime}
+                              </span>
+                            )
+                          })
+                        ) : (
+                          <p className="text-xs text-muted-foreground">No times scheduled</p>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </Card>

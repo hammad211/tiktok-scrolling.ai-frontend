@@ -43,6 +43,14 @@ interface Campaign {
     created_at: string
     duration: number
   }[]
+  pagination?: {
+    current_page: number
+    page_size: number
+    total_videos: number
+    total_pages: number
+    has_next: boolean
+    has_previous: boolean
+  }
 }
 
 interface UploadedVideo {
@@ -154,6 +162,14 @@ export default function CampaignPage() {
 
   const [connectedAccounts, setConnectedAccounts] = useState<any[]>([])
 
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize] = useState(8)
+  const [totalVideos, setTotalVideos] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+  const [hasNext, setHasNext] = useState(false)
+  const [hasPrevious, setHasPrevious] = useState(false)
+
   const router = useRouter()
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
   const user = localStorage.getItem("user")
@@ -163,9 +179,15 @@ export default function CampaignPage() {
     router.push("/dashboard/campaigns")
   }
 
-  const fetchCampaign = async () => {
+  const handlePageChange = async (newPage: number) => {
+    if (newPage >= 1 && newPage <= totalPages) {
+      await fetchCampaign(newPage)
+    }
+  }
+
+  const fetchCampaign = async (page: number = currentPage) => {
     try {
-      const res = await fetch(`${baseUrl}/get-campaign-by-id/${campaign.id}/`, {
+      const res = await fetch(`${baseUrl}/get-campaign-by-id/${campaign.id}/?page=${page}&page_size=${pageSize}`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -180,6 +202,15 @@ export default function CampaignPage() {
       const data = await res.json()
       setCampaign(data)
       setCampaignName(data.name || "")
+
+      // Update pagination state
+      if (data.pagination) {
+        setCurrentPage(data.pagination.current_page)
+        setTotalVideos(data.pagination.total_videos)
+        setTotalPages(data.pagination.total_pages)
+        setHasNext(data.pagination.has_next)
+        setHasPrevious(data.pagination.has_previous)
+      }
 
       // Start polling if campaign is in PENDING state
       if (data.status === "PENDING" && data.taskId) {
@@ -244,7 +275,7 @@ export default function CampaignPage() {
 
         // If status is now SUCCEEDED or RUNNING, refresh campaign data to get video URL
         if (statusData.status === "SUCCEEDED" || statusData.status === "RUNNING") {
-          const updatedCampaign = await fetchCampaign()
+          const updatedCampaign = await fetchCampaign(currentPage)
 
           if (updatedCampaign) {
             // Update localStorage with the latest campaign data
@@ -282,7 +313,7 @@ export default function CampaignPage() {
   }, [])
 
   useEffect(() => {
-    fetchCampaign()
+    fetchCampaign(1)
   }, [])
 
   useEffect(() => {
@@ -436,7 +467,7 @@ export default function CampaignPage() {
 
       const responseData = await res.json()
       localStorage.setItem("selectedCampaign", JSON.stringify(responseData))
-      fetchCampaign()
+      fetchCampaign(currentPage)
       setScheduledTimes(responseData.next_video_interval || [])
       setUploadTimes(responseData.next_video_interval || [])
       setIsEditModalOpen(false)
@@ -462,7 +493,7 @@ export default function CampaignPage() {
 
         const responseData = await res.json()
         localStorage.setItem("selectedCampaign", JSON.stringify(responseData))
-        fetchCampaign()
+        fetchCampaign(currentPage)
         setCampaign(responseData)
       } catch (err) {
         console.error("Error updating campaign name:", err)
@@ -688,7 +719,7 @@ export default function CampaignPage() {
     // Set up new polling interval for UGC generation
     ugcPollingIntervalRef.current = setInterval(async () => {
       try {
-        const updatedCampaign = await fetchCampaign()
+        const updatedCampaign = await fetchCampaign(currentPage)
         
         // Check if campaign has a video URL (generation completed)
         if (updatedCampaign && updatedCampaign.url) {
@@ -838,7 +869,7 @@ export default function CampaignPage() {
     // Set up new polling interval for demo generation
     demoPollingIntervalRef.current = setInterval(async () => {
       try {
-        const updatedCampaign = await fetchCampaign()
+        const updatedCampaign = await fetchCampaign(currentPage)
         
         // Check if campaign has a video URL (generation completed)
         if (updatedCampaign && updatedCampaign.url) {
@@ -903,6 +934,12 @@ export default function CampaignPage() {
         
         // Start polling for campaign status updates
         startDemoGenerationPolling()
+        
+      } else if (responseData.status === "updated") {
+        console.log("Demo videos updated successfully:", responseData.updated_video_arrays)
+        
+        // Close modal since update was successful
+        setIsDemosModalOpen(false)
         
       } else if (responseData.status === "no_change") {
         console.log("Demo videos already used in campaign:", responseData.demo_video_ids)
@@ -1304,7 +1341,78 @@ export default function CampaignPage() {
       </div>
 
       <div className="mt-8">
-        <h2 className="text-xl font-semibold mb-4">Videos</h2>
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-xl font-semibold">Videos</h2>
+          
+          {/* Pagination - Top Right */}
+          {campaign?.generated_videos && campaign.generated_videos.length > 0 && totalPages > 1 && (
+            <div className="flex items-center gap-3">
+              {/* Pagination Info */}
+              <div className="text-sm text-gray-500">
+                Showing {((currentPage - 1) * pageSize) + 1} to {Math.min(currentPage * pageSize, totalVideos)} of {totalVideos} videos
+              </div>
+              
+              {/* Pagination Controls */}
+              <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-lg p-1 shadow-sm">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  disabled={!hasPrevious}
+                  className="h-8 w-8 p-0 hover:bg-gray-100 disabled:opacity-50"
+                >
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                  </svg>
+                </Button>
+                
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                    let pageNum: number
+                    if (totalPages <= 5) {
+                      pageNum = i + 1
+                    } else if (currentPage <= 3) {
+                      pageNum = i + 1
+                    } else if (currentPage >= totalPages - 2) {
+                      pageNum = totalPages - 4 + i
+                    } else {
+                      pageNum = currentPage - 2 + i
+                    }
+                    
+                    return (
+                      <Button
+                        key={pageNum}
+                        variant={currentPage === pageNum ? "default" : "ghost"}
+                        size="sm"
+                        onClick={() => handlePageChange(pageNum)}
+                        className={`h-8 w-8 p-0 text-sm font-medium ${
+                          currentPage === pageNum 
+                            ? "bg-blue-600 text-white hover:bg-blue-700" 
+                            : "hover:bg-gray-100"
+                        }`}
+                      >
+                        {pageNum}
+                      </Button>
+                    )
+                  })}
+                </div>
+                
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  disabled={!hasNext}
+                  className="h-8 w-8 p-0 hover:bg-gray-100 disabled:opacity-50"
+                >
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+        
         {isLoading ? (
           <div className="text-center py-8">Loading videos...</div>
         ) : error ? (
@@ -1354,7 +1462,7 @@ export default function CampaignPage() {
                         preload="metadata"
                       />
                       <div className="absolute top-2 left-2 bg-black bg-opacity-70 text-white px-2 py-1 rounded text-xs">
-                        Video {index + 1}
+                        Video {((currentPage - 1) * pageSize) + index + 1}
                       </div>
                     </div>
                   </Card>

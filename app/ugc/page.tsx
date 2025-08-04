@@ -16,6 +16,8 @@ import { Label } from "@/components/ui/label"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { usePlan } from "@/hooks/usePlan"
+import { showNotification } from "@/lib/utils"
+import { authenticatedFetch, getTikTokToken, getUserFromStorage } from "@/lib/authUtils";
 
 interface Video {
   id: string
@@ -185,22 +187,17 @@ export default function UGCAdCreator() {
         ? ugc[selectedUgc]
         : null
   const getAuthDetails = () => {
-    const jwtToken = localStorage.getItem("jwtToken") || "{}"
-    const user = JSON.parse(localStorage.getItem("user") || "{}")
-    return { jwtToken, user }
+    const user = getUserFromStorage();
+    return { user };
   }
 
   // Add function to fetch connected TikTok accounts
   const fetchConnectedAccounts = async () => {
     setIsLoadingAccounts(true)
     try {
-      const { jwtToken, user } = getAuthDetails()
-      const response = await fetch(`${baseUrl}/get-all-accounts/`, {
+      const { user } = getAuthDetails()
+      const response = await authenticatedFetch(`${baseUrl}/get-all-accounts/`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${jwtToken}`,
-        },
         body: JSON.stringify({
           email: user?.user?.email,
         }),
@@ -239,14 +236,10 @@ export default function UGCAdCreator() {
   const fetchUserProducts = async () => {
     setIsLoadingProducts(true)
     try {
-      const { jwtToken, user } = getAuthDetails()
+      const { user } = getAuthDetails()
 
-      const response = await fetch(`${baseUrl}/products/user/`, {
+      const response = await authenticatedFetch(`${baseUrl}/products/user/`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${jwtToken}`,
-        },
         body: JSON.stringify({
           email: user?.user?.email,
         }),
@@ -284,14 +277,10 @@ export default function UGCAdCreator() {
   const fetchProductHooks = async (productId: string) => {
     setIsLoadingHooks(true)
     try {
-      const { jwtToken, user } = getAuthDetails()
+      const { user } = getAuthDetails()
 
-      const response = await fetch(`${baseUrl}/products/hooks/`, {
+      const response = await authenticatedFetch(`${baseUrl}/products/hooks/`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${jwtToken}`,
-        },
         body: JSON.stringify({
           email: user?.user?.email,
           product_id: productId,
@@ -335,15 +324,10 @@ export default function UGCAdCreator() {
     const fetchDemos = async () => {
       try {
         setIsLoading(true)
-        const jwtToken = localStorage.getItem("jwtToken") || "{}"
-        const user = JSON.parse(localStorage.getItem("user") || "{}")
+        const user = getUserFromStorage();
 
-        const res = await fetch(`${baseUrl}/get-all-demos-by-id/`, {
+        const res = await authenticatedFetch(`${baseUrl}/get-all-demos-by-id/`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${jwtToken}`,
-          },
           body: JSON.stringify({
             email: user?.user?.email,
             latest: true,
@@ -371,11 +355,9 @@ export default function UGCAdCreator() {
   const getData = async (endpoint: string, method: "images" | "videos") => {
     try {
       localStorage.removeItem("selectedImageId")
-      const user = JSON.parse(localStorage.getItem("user") || "{}")
-      const jwtToken = localStorage.getItem("jwtToken") || "{}"
-      const res = await fetch(`${baseUrl}/get-all-ugc-videos/`, {
+      const user = getUserFromStorage();
+      const res = await authenticatedFetch(`${baseUrl}/get-all-ugc-videos/`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwtToken}` },
         body: JSON.stringify({ email: user?.user?.email }),
       })
 
@@ -413,17 +395,14 @@ export default function UGCAdCreator() {
 
   const pollVideoStatus = async (taskId: number, tempId: string) => {
     try {
-      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+      const user = getUserFromStorage();
 
       const intervalId = setInterval(async () => {
         let statusData: any
         
         try {
-          const statusRes = await fetch(`${baseUrl}/check-ad-video-status/${taskId}/`, {
+          const statusRes = await authenticatedFetch(`${baseUrl}/check-ad-video-status/${taskId}/`, {
             method: "GET",
-            headers: {
-              Authorization: `Bearer ${jwtToken}`,
-            },
           })
 
           if (!statusRes.ok) {
@@ -521,15 +500,10 @@ export default function UGCAdCreator() {
   useEffect(() => {
     const fetchAvatars = async () => {
       try {
-        const jwtToken = localStorage.getItem("jwtToken") || "{}"
-        const user = JSON.parse(localStorage.getItem("user") || "{}")
+        const user = getUserFromStorage();
 
-        const res = await fetch(`${baseUrl}/get-all-avatars/`, {
+        const res = await authenticatedFetch(`${baseUrl}/get-all-avatars/`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${jwtToken}`,
-          },
           body: JSON.stringify({
             email: user?.user?.email,
           }),
@@ -554,15 +528,10 @@ export default function UGCAdCreator() {
   useEffect(() => {
     const fetchUgc = async () => {
       try {
-        const jwtToken = localStorage.getItem("jwtToken") || "{}"
-        const user = JSON.parse(localStorage.getItem("user") || "{}")
+        const user = getUserFromStorage();
 
-        const res = await fetch(`${baseUrl}/get-all-ugc/`, {
+        const res = await authenticatedFetch(`${baseUrl}/get-all-ugc/`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${jwtToken}`,
-          },
           body: JSON.stringify({
             email: user?.user?.email,
           }),
@@ -587,15 +556,10 @@ export default function UGCAdCreator() {
   useEffect(() => {
     const fetchAvatarsUploads = async () => {
       try {
-        const jwtToken = localStorage.getItem("jwtToken") || "{}"
-        const user = JSON.parse(localStorage.getItem("user") || "{}")
+        const user = getUserFromStorage();
 
-        const res = await fetch(`${baseUrl}/get-all-avatars-by-id/`, {
+        const res = await authenticatedFetch(`${baseUrl}/get-all-avatars-by-id/`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${jwtToken}`,
-          },
           body: JSON.stringify({
             email: user?.user?.email,
           }),
@@ -689,18 +653,13 @@ export default function UGCAdCreator() {
   const postVideo = async (videoId: string) => {
     try {
       console.log("hii here")
-      const jwtToken = localStorage.getItem("jwtToken") || "{}"
-      const user = JSON.parse(localStorage.getItem("user") || "{}")
+      const { user } = getAuthDetails()
       
       // Use the selected account from the modal
       const selectedAccountId = selectedAccount !== "no-account" ? selectedAccount : null
       
-      const res = await fetch(`${baseUrl}/post-ugc-video/`, {
+      const res = await authenticatedFetch(`${baseUrl}/post-ugc-video/`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${jwtToken}`,
-        },
         body: JSON.stringify({
           ugc_video_id: videoId,
           email: user?.user?.email,
@@ -708,18 +667,29 @@ export default function UGCAdCreator() {
           selected_account_id: selectedAccountId // Send the selected account ID to backend
         }),
       })
-
-      if (!res.ok) {
-        throw new Error("Failed to publish video")
+      
+      const data = await res.json()
+      
+      if (res.status === 429) {
+        // Show rate limit notification
+        showNotification('Rate limit exceeded', 'TikTok API limit reached. Please try again later.', 'warning');
+        return;
       }
-
-      const responseData = await res.json()
-      console.log("UGC video posted successfully:", responseData.message)
+      
+      if (!res.ok) {
+        // Show generic error
+        showNotification('Error', data.error || 'Failed to post video', 'error');
+        return;
+      }
+      
+      // Success
+      showNotification('Success', 'Video posted successfully!', 'success');
+      console.log("UGC video posted successfully:", data.message)
 
       //getData("get-all-demos-by-id", "videos")
     } catch (error) {
       console.error("Error publishing video:", error)
-      setError("Failed to publish video. Please try again.")
+      showNotification('Error', 'Network error occurred', 'error');
     }
   }
 
@@ -752,12 +722,12 @@ export default function UGCAdCreator() {
 
   const handleTikTokPublish = async () => {
     if (!agreeToTerms) {
-      alert("Please agree to TikTok's Music Usage Confirmation")
+      showNotification('Error', 'Please agree to TikTok\'s Music Usage Confirmation', 'error')
       return
     }
 
     if (!selectedVideoForPublish) {
-      alert("No video selected for publishing")
+      showNotification('Error', 'No video selected for publishing', 'error')
       return
     }
 
@@ -771,11 +741,10 @@ export default function UGCAdCreator() {
       setIsModalOpen(false)
       setSelectedVideoForPublish(null)
 
-      // Show success message
-      alert("Video published to TikTok successfully!")
+      // Success notification is handled in postVideo function
     } catch (error) {
       console.error("Error publishing to TikTok:", error)
-      alert("Failed to publish video to TikTok. Please try again.")
+      showNotification('Error', 'Failed to publish video to TikTok. Please try again.', 'error')
     } finally {
       setIsTikTokPublishing(false)
     }
@@ -1214,8 +1183,7 @@ export default function UGCAdCreator() {
                     // Generate a temporary ID for tracking this video generation
                     const tempId = `temp-${Date.now()}`
                     try {
-                      const jwtToken = localStorage.getItem("jwtToken") || "{}"
-                      const user = JSON.parse(localStorage.getItem("user") || "{}")
+                      const { user } = getAuthDetails()
 
                       // Add to generating videos with status "generating" initially
                       setGeneratingVideos((prev) => {
@@ -1232,12 +1200,8 @@ export default function UGCAdCreator() {
                         return updated
                       })
 
-                      const res = await fetch(`${baseUrl}/create-ugc-video/`, {
+                      const res = await authenticatedFetch(`${baseUrl}/create-ugc-video/`, {
                         method: "POST",
-                        headers: {
-                          "Content-Type": "application/json",
-                          Authorization: `Bearer ${jwtToken}`,
-                        },
                         body: JSON.stringify({
                           email: user?.user?.email,
                           hook: hookText,
@@ -1254,7 +1218,7 @@ export default function UGCAdCreator() {
 
                       if (res.status === 429) {
                         const errorData = await res.json()
-                        setError(errorData.error || "There is already one video in generation. Try again later!")
+                        showNotification('Rate limit exceeded', errorData.error || 'There is already one video in generation. Try again later!', 'warning')
 
                         setGeneratingVideos((prev) => {
                           const updated = prev.filter((video) => video.id !== tempId)
@@ -1274,7 +1238,7 @@ export default function UGCAdCreator() {
                           return updated
                         })
 
-                        setError(errorData.error || "Failed to create video. Please try again.")
+                        showNotification('Error', errorData.error || 'Failed to create video. Please try again.', 'error')
                         return
                       }
 
@@ -1304,7 +1268,7 @@ export default function UGCAdCreator() {
                         return updated
                       })
 
-                      setError("Failed to create video. Please try again later.")
+                      showNotification('Error', 'Network error occurred', 'error')
                     }
                   }}
                 >

@@ -1,4 +1,5 @@
 import { authManager } from "./auth";
+import { showNotification } from "./utils";
 
 interface ApiResponse<T = any> {
   data?: T;
@@ -23,7 +24,7 @@ class ApiClient {
       const token = await authManager.getValidToken();
       
       if (!token) {
-        authManager.logout();
+        // AuthManager will handle the logout and show notification
         return { error: "Authentication required", status: 401 };
       }
 
@@ -42,14 +43,64 @@ class ApiClient {
 
       // Handle authentication errors
       if (response.status === 401 || response.status === 403) {
-        authManager.logout();
-        return { error: "Authentication failed", status: response.status };
+        // Try to refresh token once more before giving up
+        const refreshedToken = await authManager.refreshToken();
+        if (refreshedToken) {
+          // Retry the request with the new token
+          const retryHeaders: HeadersInit = {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${refreshedToken}`,
+            ...options.headers,
+          };
+
+          const retryResponse = await fetch(`${this.baseUrl}${endpoint}`, {
+            ...options,
+            headers: retryHeaders,
+          });
+
+          if (retryResponse.status === 401 || retryResponse.status === 403) {
+            // Final authentication failure
+            authManager.logout();
+            return { error: "Authentication failed", status: retryResponse.status };
+          }
+
+          // Parse retry response
+          const retryData = await retryResponse.json();
+
+          if (!retryResponse.ok) {
+            return { 
+              error: retryData.error || `HTTP error! status: ${retryResponse.status}`, 
+              status: retryResponse.status 
+            };
+          }
+
+          return { data: retryData, status: retryResponse.status };
+        } else {
+          // Refresh failed, logout
+          authManager.logout();
+          return { error: "Authentication failed", status: response.status };
+        }
       }
 
       // Parse response
       const data = await response.json();
 
       if (!response.ok) {
+        // Handle specific error cases
+        if (response.status === 429) {
+          showNotification(
+            "Rate Limit Exceeded", 
+            "Too many requests. Please try again later.", 
+            "warning"
+          );
+        } else if (response.status >= 500) {
+          showNotification(
+            "Server Error", 
+            "A server error occurred. Please try again later.", 
+            "error"
+          );
+        }
+        
         return { 
           error: data.error || `HTTP error! status: ${response.status}`, 
           status: response.status 
@@ -59,6 +110,14 @@ class ApiClient {
       return { data, status: response.status };
     } catch (error) {
       console.error("API request failed:", error);
+      
+      // Show network error notification
+      showNotification(
+        "Network Error", 
+        "Failed to connect to the server. Please check your internet connection.", 
+        "error"
+      );
+      
       return { 
         error: error instanceof Error ? error.message : "Network error", 
         status: 500 

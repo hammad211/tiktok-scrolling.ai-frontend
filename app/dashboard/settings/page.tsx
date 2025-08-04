@@ -10,6 +10,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 
+import { authenticatedFetch, getTikTokUserInfo, isTikTokConnected } from "@/lib/authUtils";
+import { showNotification } from "@/lib/utils";
+
 type Section = "demos" | "uploaded-videos" | "connected-accounts" | "team-members" | "products"
 interface Video {
   id: string
@@ -132,69 +135,60 @@ export default function ProductDemosPage() {
 
   const fetchTikTokUserInfo = async (accessToken: string) => {
     try {
-      const response = await fetch(
-        "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,avatar_url,display_name",
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            "Content-Type": "application/json",
-          },
-        },
-      )
-
-      const data = await response.json()
-      console.log("TikTok User Info:", data)
-
-      if (data.data && data.data.user) {
+      // Use the new TikTok authentication system
+      const userInfo = await getTikTokUserInfo();
+      
+      if (userInfo) {
         setTiktokAccount({
-          name: data.data.user.display_name || "",
-          avatar_url: data.data.user.avatar_url || "",
-        })
+          name: userInfo.display_name || "",
+          avatar_url: userInfo.avatar_url || "",
+        });
 
         // Store in localStorage for persistence
         localStorage.setItem(
           "tiktok_account",
           JSON.stringify({
-            name: data.data.user.display_name || "",
-            avatar_url: data.data.user.avatar_url || "",
-            email: data.data.user.email || "Not provided",
-            username: data.data.user.username || "",
-            open_id: data.data.user.open_id || "",
+            name: userInfo.display_name || "",
+            avatar_url: userInfo.avatar_url || "",
+            email: userInfo.email || "Not provided",
+            username: userInfo.username || "",
+            open_id: userInfo.open_id || "",
           }),
-        )
+        );
 
         // Add API call to store account details on backend
         try {
           const user = JSON.parse(localStorage.getItem("user") || "{}");
-          const addAccountResponse = await fetch(`${baseUrl}/add-account/`, {
+          const addAccountResponse = await authenticatedFetch(`${baseUrl}/add-account/`, {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${jwtToken}`,
-            },
             body: JSON.stringify({
               email: user?.user?.email,
               access_token: accessToken,
               refresh_token: "", // Add refresh token if available from TikTok response
-              avatar_url: data.data.user.avatar_url || "",
-              username: data.data.user.display_name || data.data.user.username || "",
+              avatar_url: userInfo.avatar_url || "",
+              username: userInfo.display_name || userInfo.username || "",
             }),
-          })
+          });
 
           if (addAccountResponse.ok) {
-            console.log("Account details stored successfully on backend")
+            console.log("Account details stored successfully on backend");
+            showNotification("Success", "TikTok account connected successfully", "success");
             // Refresh the connected accounts list
-            fetchConnectedAccounts()
+            fetchConnectedAccounts();
           } else {
-            console.error("Failed to store account details on backend")
+            console.error("Failed to store account details on backend");
+            showNotification("Error", "Failed to store account details", "error");
           }
         } catch (error) {
-          console.error("Error storing account details on backend:", error)
+          console.error("Error storing account details on backend:", error);
+          showNotification("Error", "Failed to store account details", "error");
         }
+      } else {
+        showNotification("Error", "Failed to fetch TikTok user information", "error");
       }
     } catch (error) {
-      console.error("Error fetching TikTok user info:", error)
+      console.error("Error fetching TikTok user info:", error);
+      showNotification("Error", "Failed to connect TikTok account", "error");
     }
   }
 

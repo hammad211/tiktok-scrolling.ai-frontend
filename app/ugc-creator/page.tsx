@@ -4,8 +4,9 @@ import { useState, useEffect, useRef } from "react"
 import { ArrowLeft, Trash2, ChevronUp, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { cn } from "@/lib/utils"
+import { cn, showNotification } from "@/lib/utils"
 import { useRouter } from "next/navigation"
+import { getAuthToken, authenticatedFetch, getUserFromStorage } from "@/lib/authUtils"
 
 // Updated Image interface to include prompt
 interface Image {
@@ -45,14 +46,8 @@ export default function ImageToVideoPage() {
   const [newVideoAdded, setNewVideoAdded] = useState(false)
 
   // Get user from localStorage (with safety check for SSR)
-  const getUserFromStorage = () => {
-    if (typeof window !== "undefined") {
-      return JSON.parse(localStorage.getItem("user") || "{}")
-    }
-    return {}
-  }
-
   const user = getUserFromStorage()
+  
   useEffect(() => {
     if (typeof window !== "undefined") {
       const storedImageId = localStorage.getItem("selectedImageId")
@@ -138,30 +133,26 @@ export default function ImageToVideoPage() {
   const fetchImages = async () => {
     setIsLoadingImages(true)
     try {
-      const jwtToken = localStorage.getItem("jwtToken") || "{}"
-      const res = await fetch(`${baseUrl}/get-all-images/`, {
+      const response = await authenticatedFetch(`${baseUrl}/get-all-images/`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${jwtToken}`,
-        },
         body: JSON.stringify({
           email: user?.user?.email,
         }),
       })
 
-      if (!res.ok) {
+      if (!response.ok) {
         throw new Error("Failed to fetch images")
       }
 
-      const response = await res.json()
+      const responseData = await response.json()
 
       // Store all images
-      setAllImages(response.images || [])
+      setAllImages(responseData.images || [])
 
       // First page will be set by the useEffect
     } catch (error) {
       console.error("Error fetching images:", error)
+      showNotification('Error', 'Failed to fetch images. Please try again.', 'error')
     } finally {
       setIsLoadingImages(false)
     }
@@ -169,13 +160,8 @@ export default function ImageToVideoPage() {
 
   const fetchVideosByImage = async (imageId: string) => {
     try {
-      const jwtToken = localStorage.getItem("jwtToken") || "{}"
-      const response = await fetch(`${baseUrl}/get-videos-by-image/`, {
+      const response = await authenticatedFetch(`${baseUrl}/get-videos-by-image/`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${jwtToken}`,
-        },
         body: JSON.stringify({
           email: user?.user?.email,
           selected_image_id: imageId,
@@ -227,13 +213,8 @@ export default function ImageToVideoPage() {
   // Check video generation status
   const checkVideoStatus = async (id: string) => {
     try {
-      const jwtToken = localStorage.getItem("jwtToken") || "{}"
-      const response = await fetch(`${baseUrl}/get-video-from-id/`, {
+      const response = await authenticatedFetch(`${baseUrl}/get-video-from-id/`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${jwtToken}`,
-        },
         body: JSON.stringify({
           id: id,
           email: user?.user?.email,
@@ -310,13 +291,8 @@ export default function ImageToVideoPage() {
       const idToDelete = selectedImage.id
 
       // Make the delete request
-      const jwtToken = localStorage.getItem("jwtToken") || "{}"
-      const response = await fetch(`${baseUrl}/gallery/delete/${idToDelete}/`, {
+      const response = await authenticatedFetch(`${baseUrl}/gallery/delete/${idToDelete}/`, {
         method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${jwtToken}`
-        },
       })
 
       if (!response.ok) {
@@ -351,6 +327,7 @@ export default function ImageToVideoPage() {
       }
     } catch (error) {
       console.error("Error deleting image:", error)
+      showNotification('Error', 'Failed to delete image. Please try again.', 'error')
     }
   }
   const handleGenerate = async () => {
@@ -359,13 +336,8 @@ export default function ImageToVideoPage() {
     setIsGenerating(true)
     try {
       console.log("Sending request to generate video with:", videoPrompt)
-      const jwtToken = localStorage.getItem("jwtToken") || "{}";
-      const response = await fetch(`${baseUrl}/generate-video-from-image/`, {
+      const response = await authenticatedFetch(`${baseUrl}/generate-video-from-image/`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${jwtToken}`
-        },
         body: JSON.stringify({
           prompt: videoPrompt,
           negative_prompt: negativePrompt,
@@ -378,9 +350,16 @@ export default function ImageToVideoPage() {
       const data = await response.json()
       console.log("API Response:", data)
 
+      if (response.status === 429) {
+        // Show rate limit notification
+        showNotification('Rate limit exceeded', 'Video generation limit reached. Please try again later.', 'warning');
+        setIsGenerating(false)
+        return
+      }
+
       if (!response.ok) {
         // Display the error message from the API response
-        alert(data.error || "Failed to generate video")
+        showNotification('Error', data.error || 'Failed to generate video', 'error')
         setIsGenerating(false)
         return
       }
@@ -394,7 +373,7 @@ export default function ImageToVideoPage() {
       }
     } catch (error) {
       console.error("Error generating video:", error)
-      alert("An error occurred while generating the video")
+      showNotification('Error', 'Network error occurred', 'error')
       setIsGenerating(false)
     }
     // Don't set isGenerating to false here - it will be set to false when polling completes
@@ -480,7 +459,7 @@ export default function ImageToVideoPage() {
                   ) : videos.length > 0 && videos[0] ? (
                     videos[0].url ? (
                       <video
-                        ref={(el) => (videoRefs.current[0] = el)}
+                        ref={(el) => { videoRefs.current[0] = el }}
                         src={videos[0].url}
                         className="w-full h-full object-cover"
                         controls
@@ -503,7 +482,7 @@ export default function ImageToVideoPage() {
                   {shouldShowLoader && videos.length > 0 ? (
                     videos[0].url ? (
                       <video
-                        ref={(el) => (videoRefs.current[1] = el)}
+                        ref={(el) => { videoRefs.current[1] = el }}
                         src={videos[0].url}
                         className="w-full h-full object-cover"
                         controls
@@ -521,7 +500,7 @@ export default function ImageToVideoPage() {
                   ) : videos.length > 1 ? (
                     videos[1].url ? (
                       <video
-                        ref={(el) => (videoRefs.current[1] = el)}
+                        ref={(el) => { videoRefs.current[1] = el }}
                         src={videos[1].url}
                         className="w-full h-full object-cover"
                         controls
@@ -544,7 +523,7 @@ export default function ImageToVideoPage() {
                   {shouldShowLoader && videos.length > 1 ? (
                     videos[1].url ? (
                       <video
-                        ref={(el) => (videoRefs.current[2] = el)}
+                        ref={(el) => { videoRefs.current[2] = el }}
                         src={videos[1].url}
                         className="w-full h-full object-cover"
                         controls
@@ -562,7 +541,7 @@ export default function ImageToVideoPage() {
                   ) : videos.length > 2 ? (
                     videos[2].url ? (
                       <video
-                        ref={(el) => (videoRefs.current[2] = el)}
+                        ref={(el) => { videoRefs.current[2] = el }}
                         src={videos[2].url}
                         className="w-full h-full object-cover"
                         controls
@@ -585,7 +564,7 @@ export default function ImageToVideoPage() {
                   {shouldShowLoader && videos.length > 2 ? (
                     videos[2].url ? (
                       <video
-                        ref={(el) => (videoRefs.current[3] = el)}
+                        ref={(el) => { videoRefs.current[3] = el }}
                         src={videos[2].url}
                         className="w-full h-full object-cover"
                         controls
@@ -603,7 +582,7 @@ export default function ImageToVideoPage() {
                   ) : videos.length > 3 ? (
                     videos[3].url ? (
                       <video
-                        ref={(el) => (videoRefs.current[3] = el)}
+                        ref={(el) => { videoRefs.current[3] = el }}
                         src={videos[3].url}
                         className="w-full h-full object-cover"
                         controls
