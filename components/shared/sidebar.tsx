@@ -114,7 +114,7 @@ const Sidebar: React.FC = () => {
               id="images"
               href="/images"
               icon={<Image size={18} />}
-              label="images"
+              label="Images"
               isActive={activeItem === "images"}
               onClick={() => handleItemClick("images")}
             />
@@ -213,12 +213,24 @@ const Sidebar: React.FC = () => {
 
           <div className="p-3 text-xs">
             <div className="bg-white rounded-md p-3 border border-gray-200">
+              {/* Show videos remaining for all pages */}
+              {pathname === "/avatars" && (
               <div className="flex justify-between mb-1">
                 <span className="text-gray-700">{userPlan?.videos || 0} videos remaining</span>
               </div>
-              <div className="flex justify-between mb-1">
-                <span className="text-gray-700">{userPlan?.avatars || 0} images remaining</span>
-              </div>
+                )}
+              {/* Show avatars remaining only for avatar page */}
+              {pathname === "/avatars" && (
+                <div className="flex justify-between mb-1">
+                  <span className="text-gray-700">{userPlan?.avatars || 0} images remaining</span>
+                </div>
+              )}
+              {/* Show campaigns remaining for all pages except avatar page */}
+              {pathname !== "/avatars" && (
+                <div className="flex justify-between mb-1">
+                  <span className="text-gray-700">{userPlan?.campaigns || 0} videos remaining</span>
+                </div>
+              )}
               <div className="text-gray-500 mb-2">Resets in {remainingDays} days</div>
               <div className="h-1 w-full bg-gray-200 rounded-full mb-3">
                 <div className="h-1 bg-blue-500 rounded-full w-1/3"></div>
