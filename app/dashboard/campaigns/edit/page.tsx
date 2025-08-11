@@ -160,6 +160,22 @@ export default function CampaignPage() {
   const [captions, setCaptions] = useState<string[]>([])
   const [newCaption, setNewCaption] = useState<string>("")
 
+  // Add state for Sounds modal
+  const [isSoundsModalOpen, setIsSoundsModalOpen] = useState<boolean>(false)
+  const [soundModalTab, setSoundModalTab] = useState<"templates" | "uploaded">("templates")
+  const [selectedSounds, setSelectedSounds] = useState<Set<string>>(new Set())
+  const [selectedSoundNames, setSelectedSoundNames] = useState<Set<string>>(new Set())
+  const [uploadedSounds, setUploadedSounds] = useState<Array<{ id: string; name: string; file: File; audio_file?: string; isUploading?: boolean }>>([])
+  const [userAudioFiles, setUserAudioFiles] = useState<Array<{ id: number; name: string; audio_file: string; audio_url: string; file_size: number; duration: number; created_at: string; updated_at: string }>>([])
+  const [tiktokSounds, setTiktokSounds] = useState<Array<{ id: number; name: string; audio_file: string; image: string; created_at: string; updated_at: string }>>([])
+  const [isLoadingTiktokSounds, setIsLoadingTiktokSounds] = useState(false)
+  const [isLoadingUserAudio, setIsLoadingUserAudio] = useState(false)
+  const [editingSoundId, setEditingSoundId] = useState<string | null>(null)
+  const [editingSoundName, setEditingSoundName] = useState<string>("")
+  const [currentlyPlaying, setCurrentlyPlaying] = useState<string | null>(null)
+  const [audioElements, setAudioElements] = useState<{ [key: string]: HTMLAudioElement }>({})
+  const [isUpdatingAudio, setIsUpdatingAudio] = useState<string | null>(null)
+
   const [connectedAccounts, setConnectedAccounts] = useState<any[]>([])
 
   // Pagination state
@@ -639,6 +655,22 @@ export default function CampaignPage() {
     }
     fetchAccounts()
   }, [baseUrl, campaign?.selected_tiktok_account])
+
+  // Add useEffect for sound modal
+  useEffect(() => {
+    if (isSoundsModalOpen) {
+      // fetchCampaignSounds() is called when modal opens, no need to call it here
+    } else {
+      // Stop all audio when modal closes
+      stopAllAudio()
+    }
+  }, [isSoundsModalOpen, baseUrl])
+
+  useEffect(() => {
+    if (isSoundsModalOpen && soundModalTab === "uploaded") {
+      // Data is already loaded from fetchCampaignSounds, no need to fetch again
+    }
+  }, [soundModalTab, isSoundsModalOpen, baseUrl])
 
   // Add UGC Modal functions
   const fetchCampaignVideos = async () => {
@@ -1152,6 +1184,444 @@ export default function CampaignPage() {
     setCaptions(prev => [...prev, ...sampleCaptions])
   }
 
+  // Add Sounds modal functions
+  const handleSoundsModalOpen = () => {
+    setIsSoundsModalOpen(true)
+    fetchCampaignSounds()
+  }
+
+  const fetchCampaignSounds = async () => {
+    try {
+      const jwtToken = localStorage.getItem("jwtToken")
+      const response = await fetch(`${baseUrl}/get-campaign-sounds/${campaign.id}/`, {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch campaign sounds: ${response.status}`)
+      }
+
+      const data = await response.json()
+      
+      // Set TikTok sounds with selection status
+      setTiktokSounds(data.tiktok_sounds?.sounds || [])
+      
+      // Set user audio files with selection status
+      setUserAudioFiles(data.user_audios?.audios || [])
+      
+      // Auto-select previously selected sounds
+      const selectedSoundIds = new Set<string>()
+      const selectedSoundNames = new Set<string>()
+      
+      // Add selected TikTok sound IDs
+      if (data.selected_sound_ids?.tiktok_sound_ids) {
+        data.selected_sound_ids.tiktok_sound_ids.forEach((id: number) => {
+          selectedSoundIds.add(`tiktok-${id}`)
+        })
+      }
+      
+      // Add selected user audio IDs
+      if (data.selected_sound_ids?.user_audio_ids) {
+        data.selected_sound_ids.user_audio_ids.forEach((id: number) => {
+          selectedSoundIds.add(`server-${id}`)
+        })
+      }
+      
+      // Add sound names for selected items
+      data.tiktok_sounds?.sounds?.forEach((sound: any) => {
+        if (sound.selected) {
+          selectedSoundNames.add(sound.name)
+        }
+      })
+      
+      data.user_audios?.audios?.forEach((audio: any) => {
+        if (audio.selected) {
+          selectedSoundNames.add(audio.name)
+        }
+      })
+      
+      // Preserve any existing selections that might have been made by the user
+      setSelectedSounds(prev => {
+        const newSet = new Set(selectedSoundIds)
+        // Keep any existing selections that are not in the API response
+        prev.forEach(id => {
+          if (!selectedSoundIds.has(id)) {
+            newSet.add(id)
+          }
+        })
+        return newSet
+      })
+      
+      setSelectedSoundNames(prev => {
+        const newSet = new Set(selectedSoundNames)
+        // Keep any existing selections that are not in the API response
+        prev.forEach(name => {
+          if (!selectedSoundNames.has(name)) {
+            newSet.add(name)
+          }
+        })
+        return newSet
+      })
+      
+      console.log("Fetched campaign sounds and set selections:", {
+        tiktokSounds: data.tiktok_sounds?.sounds?.length || 0,
+        userAudios: data.user_audios?.audios?.length || 0,
+        selectedIds: Array.from(selectedSoundIds),
+        selectedNames: Array.from(selectedSoundNames)
+      })
+      
+    } catch (error) {
+      console.error("Error fetching campaign sounds:", error)
+      // Fallback to original behavior if API fails
+      fetchTiktokSounds()
+      if (soundModalTab === "uploaded") {
+        fetchUserAudioFiles()
+      }
+    }
+  }
+
+  const handleAudioUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files
+    if (files && files.length > 0) {
+      const file = files[0]
+      
+      // Check if file is an audio file
+      if (!file.type.startsWith('audio/')) {
+        console.error('Please select an audio file')
+        return
+      }
+
+      // Create a unique ID for the uploaded sound
+      const tempId = `uploaded-${Date.now()}`
+      const newSound = {
+        id: tempId,
+        name: file.name,
+        file: file,
+        isUploading: true
+      }
+
+      // Add to list with loading state
+      setUploadedSounds(prev => [...prev, newSound])
+
+      try {
+        const userRaw = localStorage.getItem("user")
+        const tokenUser = userRaw ? JSON.parse(userRaw) : {}
+        const jwtToken = localStorage.getItem("jwtToken") || ""
+        
+        const formData = new FormData()
+        formData.append('email', tokenUser?.user?.email || '')
+        formData.append('name', file.name)
+        formData.append('audio_file', file)
+
+        const response = await fetch(`${baseUrl}/upload-user-audio/`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${jwtToken}`,
+          },
+          body: formData
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          
+          // Remove the uploaded file from uploadedSounds since it will be in userAudioFiles
+          setUploadedSounds(prev => prev.filter(sound => sound.id !== tempId))
+          
+          // Refresh the user audio files list from server
+          await fetchUserAudioFiles()
+          
+          console.log('Audio file uploaded successfully!')
+        } else {
+          const errorData = await response.json()
+          console.error("Failed to upload audio:", errorData)
+          
+          // Remove the failed upload
+          setUploadedSounds(prev => prev.filter(sound => sound.id !== tempId))
+          console.error(errorData.error || 'Failed to upload audio file')
+        }
+      } catch (error) {
+        console.error("Error uploading audio:", error)
+        
+        // Remove the failed upload
+        setUploadedSounds(prev => prev.filter(sound => sound.id !== tempId))
+        console.error('Network error occurred while uploading')
+      }
+    }
+  }
+
+  const handleDeleteSound = async (soundId: string) => {
+    // Check if deleting a server-side audio file
+    if (soundId.startsWith('server-')) {
+      const audioId = soundId.replace('server-', '')
+      
+      try {
+        const userRaw = localStorage.getItem("user")
+        const tokenUser = userRaw ? JSON.parse(userRaw) : {}
+        const jwtToken = localStorage.getItem("jwtToken") || ""
+        
+        const response = await fetch(`${baseUrl}/delete/${audioId}/`, {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          
+          // Clear selection if the deleted file was selected
+          if (selectedSounds.has(soundId)) {
+            setSelectedSounds(prev => {
+              const newSet = new Set(prev)
+              newSet.delete(soundId)
+              return newSet
+            })
+            setSelectedSoundNames(prev => {
+              const newSet = new Set(prev)
+              // Remove the name if it exists
+              return newSet
+            })
+          }
+          
+          // Refresh the user audio files list from server
+          await fetchUserAudioFiles()
+          
+          console.log('Audio file deleted successfully!')
+        } else {
+          const errorData = await response.json()
+          console.error("Failed to delete audio:", errorData)
+          console.error(errorData.error || 'Failed to delete audio file')
+        }
+      } catch (error) {
+        console.error("Error deleting audio:", error)
+        console.error('Network error occurred while deleting')
+      }
+    } else {
+      // Handle local uploaded sounds (existing functionality)
+      setUploadedSounds(prev => prev.filter(sound => sound.id !== soundId))
+      
+                // Clear selection if the deleted file was selected
+          if (selectedSounds.has(soundId)) {
+            setSelectedSounds(prev => {
+              const newSet = new Set(prev)
+              newSet.delete(soundId)
+              return newSet
+            })
+            setSelectedSoundNames(prev => {
+              const newSet = new Set(prev)
+              // Remove the name if it exists
+              return newSet
+            })
+          }
+      
+      console.log('Audio file deleted successfully!')
+    }
+  }
+
+  const handleEditSound = (soundId: string, currentName: string) => {
+    setEditingSoundId(soundId)
+    setEditingSoundName(currentName)
+  }
+
+  const handleSaveEdit = async () => {
+    if (editingSoundName.trim() === '') {
+      console.error('Audio name cannot be empty')
+      return
+    }
+
+    // Check if editing a server-side audio file
+    if (editingSoundId && editingSoundId.startsWith('server-')) {
+      const audioId = editingSoundId.replace('server-', '')
+      setIsUpdatingAudio(editingSoundId)
+      
+      try {
+        const userRaw = localStorage.getItem("user")
+        const tokenUser = userRaw ? JSON.parse(userRaw) : {}
+        const jwtToken = localStorage.getItem("jwtToken") || ""
+        
+        const response = await fetch(`${baseUrl}/update/${audioId}/`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${jwtToken}`,
+          },
+          body: JSON.stringify({
+            name: editingSoundName.trim()
+          })
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          
+          // Update selected sound name if it's the same file
+          if (selectedSounds.has(editingSoundId)) {
+            setSelectedSoundNames(prev => {
+              const newSet = new Set(prev)
+              // Update the name if it exists
+              return newSet
+            })
+          }
+          
+          // Clear editing state immediately
+          setEditingSoundId(null)
+          setEditingSoundName("")
+          setIsUpdatingAudio(null)
+          
+          // Refresh the user audio files list from server
+          await fetchUserAudioFiles()
+          
+          // Show success notification
+          console.log('Audio name updated successfully!')
+        } else {
+          const errorData = await response.json()
+          console.error("Failed to update audio:", errorData)
+          console.error(errorData.error || 'Failed to update audio name')
+          setIsUpdatingAudio(null)
+        }
+      } catch (error) {
+        console.error("Error updating audio:", error)
+        console.error('Network error occurred while updating')
+        setIsUpdatingAudio(null)
+      }
+    } else {
+      // Handle local uploaded sounds (existing functionality)
+      setUploadedSounds(prev => prev.map(sound => 
+        sound.id === editingSoundId 
+          ? { ...sound, name: editingSoundName.trim() }
+          : sound
+      ))
+      
+      setEditingSoundId(null)
+      setEditingSoundName("")
+      console.log('Audio name updated successfully!')
+    }
+  }
+
+  const handleCancelEdit = () => {
+    setEditingSoundId(null)
+    setEditingSoundName("")
+  }
+
+  const playAudio = (soundId: string, audioUrl: string) => {
+    try {
+      // Stop any currently playing audio
+      if (currentlyPlaying && currentlyPlaying !== soundId) {
+        const currentAudio = audioElements[currentlyPlaying]
+        if (currentAudio) {
+          currentAudio.pause()
+          currentAudio.currentTime = 0
+        }
+      }
+
+      let audio = audioElements[soundId]
+      
+      if (!audio) {
+        audio = new Audio(`${baseUrl}/${audioUrl}`)
+        audio.loop = true // Enable repeat playback
+        audio.preload = 'metadata'
+        
+        // Store the audio element
+        setAudioElements(prev => ({
+          ...prev,
+          [soundId]: audio
+        }))
+      }
+
+      if (currentlyPlaying === soundId) {
+        // Pause if currently playing
+        audio.pause()
+        setCurrentlyPlaying(null)
+      } else {
+        // Play the audio
+        audio.play().then(() => {
+          setCurrentlyPlaying(soundId)
+        }).catch(error => {
+          console.error("Error playing audio:", error)
+          console.error('Failed to play audio')
+        })
+      }
+    } catch (error) {
+      console.error("Error creating audio element:", error)
+      console.error('Failed to play audio')
+    }
+  }
+
+  const stopAllAudio = () => {
+    Object.values(audioElements).forEach(audio => {
+      audio.pause()
+      audio.currentTime = 0
+    })
+    setCurrentlyPlaying(null)
+  }
+
+  const fetchUserAudioFiles = async () => {
+    setIsLoadingUserAudio(true)
+    try {
+      const userRaw = localStorage.getItem("user")
+      const tokenUser = userRaw ? JSON.parse(userRaw) : {}
+      const jwtToken = localStorage.getItem("jwtToken") || ""
+      
+      const response = await fetch(`${baseUrl}/get-user-audio-files/`, {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setUserAudioFiles(data.audio_files || [])
+      } else {
+        const errorData = await response.json()
+        console.error("Failed to fetch user audio files:", errorData.error)
+        setUserAudioFiles([])
+      }
+    } catch (error) {
+      console.error("Error fetching user audio files:", error)
+      setUserAudioFiles([])
+    } finally {
+      setIsLoadingUserAudio(false)
+    }
+  }
+
+  const fetchTiktokSounds = async () => {
+    setIsLoadingTiktokSounds(true)
+    try {
+      const userRaw = localStorage.getItem("user")
+      const tokenUser = userRaw ? JSON.parse(userRaw) : {}
+      const jwtToken = localStorage.getItem("jwtToken") || ""
+      
+      const response = await fetch(`${baseUrl}/get-tiktok-sounds/`, {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setTiktokSounds(data.sounds || [])
+      } else {
+        const errorData = await response.json()
+        console.error("Failed to fetch TikTok sounds:", errorData.error)
+        setTiktokSounds([])
+      }
+    } catch (error) {
+      console.error("Error fetching TikTok sounds:", error)
+      setTiktokSounds([])
+    } finally {
+      setIsLoadingTiktokSounds(false)
+    }
+  }
+
   return (
     <div className="container mx-auto p-6 max-w-6xl">
       <div className="mb-6">
@@ -1209,9 +1679,9 @@ export default function CampaignPage() {
               <DropdownMenuItem onClick={handleCaptionsModalOpen}>
                 TikTok Captions
               </DropdownMenuItem>
-              {/* <DropdownMenuItem onClick={() => router.push("/dashboard/campaigns")}>
+              <DropdownMenuItem onClick={handleSoundsModalOpen}>
                 Sounds
-              </DropdownMenuItem> */}
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Button
@@ -1895,6 +2365,734 @@ export default function CampaignPage() {
               {demosSaving ? "Saving..." : "Save"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Sounds Modal */}
+      <Dialog open={isSoundsModalOpen} onOpenChange={setIsSoundsModalOpen}>
+        <DialogContent className="max-w-4xl w-full max-h-[90vh] p-0 overflow-hidden [&>button]:hidden">
+          <div className="flex flex-col h-full">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-6">
+                <DialogTitle className="text-xl font-semibold text-gray-800">Choose background music</DialogTitle>
+                <button
+                  onClick={() => setIsSoundsModalOpen(false)}
+                  className="h-8 w-8 flex items-center justify-center hover:bg-gray-100 rounded-md transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Tabs */}
+              <div className="flex space-x-1 mb-6">
+                <button
+                  onClick={() => setSoundModalTab("templates")}
+                  className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
+                    soundModalTab === "templates"
+                      ? "bg-gray-100 text-gray-900"
+                      : "text-gray-500 hover:text-gray-700"
+                  }`}
+                >
+                  Templates
+                </button>
+                <button
+                  onClick={() => setSoundModalTab("uploaded")}
+                  className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
+                    soundModalTab === "uploaded"
+                      ? "bg-gray-100 text-gray-900"
+                      : "text-gray-500 hover:text-gray-700"
+                  }`}
+                >
+                  Uploaded Sounds
+                </button>
+              </div>
+
+              {/* Content based on selected tab */}
+              {soundModalTab === "templates" ? (
+                <div>
+                  <div className="flex justify-between items-center mb-4">
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => {
+                        const allSoundIds = tiktokSounds.map(sound => `tiktok-${sound.id}`)
+                        const allSoundNames = tiktokSounds.map(sound => sound.name)
+                        
+                        // Check if all sounds are currently selected
+                        const allSelected = allSoundIds.every(id => selectedSounds.has(id))
+                        
+                        if (allSelected) {
+                          // If all are selected, deselect all
+                          setSelectedSounds(new Set())
+                          setSelectedSoundNames(new Set())
+                        } else {
+                          // If not all are selected, select all (excluding "No Sound")
+                          setSelectedSounds(new Set(allSoundIds))
+                          setSelectedSoundNames(new Set(allSoundNames))
+                        }
+                      }}
+                    >
+                      {tiktokSounds.every(sound => selectedSounds.has(`tiktok-${sound.id}`)) ? "Deselect All" : "Select All"}
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-4 gap-4 max-h-[400px] overflow-y-auto px-2 py-2">
+                {/* No Sound Option */}
+                <div
+                  className={`relative cursor-pointer rounded-lg overflow-hidden ${
+                    selectedSounds.has("no-sound") ? "ring-2 ring-blue-500" : ""
+                  }`}
+                  onClick={() => {
+                    setSelectedSounds(prev => {
+                      const newSet = new Set(prev)
+                      if (newSet.has("no-sound")) {
+                        newSet.delete("no-sound")
+                      } else {
+                        newSet.add("no-sound")
+                      }
+                      return newSet
+                    })
+                    setSelectedSoundNames(prev => {
+                      const newSet = new Set(prev)
+                      if (newSet.has("No Sound")) {
+                        newSet.delete("No Sound")
+                      } else {
+                        newSet.add("No Sound")
+                      }
+                      return newSet
+                    })
+                  }}
+                >
+                  <div className="aspect-square bg-gray-200 flex items-center justify-center">
+                    <X className="h-8 w-8 text-gray-500" />
+                  </div>
+                  <div className="p-2 text-center">
+                    <p className="text-sm font-medium text-gray-900">No Sound</p>
+                  </div>
+                </div>
+
+                {/* Template Music Options */}
+                {isLoadingTiktokSounds ? (
+                  // Loading skeleton
+                  Array.from({ length: 16 }).map((_, index) => (
+                    <div key={index} className="relative rounded-lg overflow-hidden">
+                      <div className="aspect-square bg-gray-300 animate-pulse"></div>
+                      <div className="p-2 text-center">
+                        <div className="h-4 bg-gray-300 rounded animate-pulse"></div>
+                      </div>
+                    </div>
+                  ))
+                ) : tiktokSounds.length > 0 ? (
+                  tiktokSounds.map((sound) => (
+                    <div
+                      key={sound.id}
+                      data-sound-id={sound.id}
+                      className={`relative cursor-pointer rounded-lg overflow-hidden ${
+                        selectedSounds.has(`tiktok-${sound.id}`) ? "ring-2 ring-blue-500 bg-blue-50" : ""
+                      }`}
+                      onClick={() => {
+                        setSelectedSounds(prev => {
+                          const newSet = new Set(prev)
+                          if (newSet.has(`tiktok-${sound.id}`)) {
+                            newSet.delete(`tiktok-${sound.id}`)
+                          } else {
+                            newSet.add(`tiktok-${sound.id}`)
+                          }
+                          return newSet
+                        })
+                        setSelectedSoundNames(prev => {
+                          const newSet = new Set(prev)
+                          if (newSet.has(sound.name)) {
+                            newSet.delete(sound.name)
+                          } else {
+                            newSet.add(sound.name)
+                          }
+                          return newSet
+                        })
+                      }}
+                    >
+                      <div className="aspect-square bg-gray-300 flex items-center justify-center relative group">
+                        <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all duration-200 flex items-center justify-center z-30">
+                          <div className={`transition-opacity duration-200 ${
+                            'opacity-0 group-hover:opacity-100'
+                          }`}>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                playAudio(`tiktok-${sound.id}`, sound.audio_file)
+                              }}
+                              className="p-2 bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 transition-all duration-200"
+                            >
+                              {currentlyPlaying === `tiktok-${sound.id}` ? (
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  viewBox="0 0 24 24"
+                                  fill="currentColor"
+                                  className="h-6 w-6 text-white"
+                                >
+                                  <rect x="6" y="4" width="4" height="16" />
+                                  <rect x="14" y="4" width="4" height="16" />
+                                </svg>
+                              ) : (
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  viewBox="0 0 24 24"
+                                  fill="currentColor"
+                                  className="h-6 w-6 text-white"
+                                >
+                                  <path d="M8 5v14l11-7z" />
+                                </svg>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                        {sound.image ? (
+                          <div className="relative w-full h-full">
+                            <img 
+                              src={`${baseUrl}/${sound.image}`} 
+                              alt={sound.name}
+                              className="w-full h-full object-cover"
+                              onLoad={() => {
+                                // Ensure play button is visible after image loads
+                                const container = document.querySelector(`[data-sound-id="${sound.id}"]`)
+                                if (container) {
+                                  container.classList.add('image-loaded')
+                                }
+                              }}
+                            />
+                            {currentlyPlaying === `tiktok-${sound.id}` && (
+                              <div className="absolute inset-0 bg-black bg-opacity-30 flex items-center justify-center z-20">
+                                <div className="flex items-center gap-1">
+                                  <div className="w-1 h-4 bg-white rounded-full animate-pulse"></div>
+                                  <div className="w-1 h-6 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.1s' }}></div>
+                                  <div className="w-1 h-4 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
+                                  <div className="w-1 h-8 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.3s' }}></div>
+                                  <div className="w-1 h-4 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="w-12 h-12 bg-gray-400 rounded-full flex items-center justify-center">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="h-6 w-6 text-gray-600"
+                            >
+                              <path d="M9 18V5l12-2v13" />
+                              <circle cx="6" cy="18" r="3" />
+                              <circle cx="18" cy="16" r="3" />
+                            </svg>
+                          </div>
+                        )}
+                      </div>
+                      <div className="p-2 text-center">
+                        <p className="text-sm font-medium text-gray-900 truncate">{sound.name}</p>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  // Empty state
+                  <div className="col-span-4 text-center py-8 text-gray-500">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-12 w-12 mx-auto mb-3 text-gray-300"
+                    >
+                      <path d="M9 18V5l12-2v13" />
+                      <circle cx="6" cy="18" r="3" />
+                      <circle cx="18" cy="16" r="3" />
+                    </svg>
+                    <p className="text-sm">No TikTok sounds available</p>
+                    <p className="text-xs text-gray-400 mt-1">Sounds will appear here when available</p>
+                  </div>
+                )}
+              </div>
+            </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex justify-between items-center mb-4">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => {
+                      const allSoundIds = [
+                        ...uploadedSounds.map(sound => sound.id),
+                        ...userAudioFiles.map(audio => `server-${audio.id}`)
+                      ]
+                      const allSoundNames = [
+                        ...uploadedSounds.map(sound => sound.name),
+                        ...userAudioFiles.map(audio => audio.name)
+                      ]
+                      
+                      // Check if all sounds are currently selected
+                      const allSelected = allSoundIds.every(id => selectedSounds.has(id))
+                      
+                      if (allSelected) {
+                        // If all are selected, deselect all
+                        setSelectedSounds(new Set())
+                        setSelectedSoundNames(new Set())
+                      } else {
+                        // If not all are selected, select all
+                        setSelectedSounds(new Set(allSoundIds))
+                        setSelectedSoundNames(new Set(allSoundNames))
+                      }
+                    }}
+                  >
+                    {(uploadedSounds.length > 0 || userAudioFiles.length > 0) && 
+                     [...uploadedSounds.map(sound => sound.id), ...userAudioFiles.map(audio => `server-${audio.id}`)]
+                     .every(id => selectedSounds.has(id)) ? "Deselect All" : "Select All"}
+                  </Button>
+                </div>
+                {/* Upload Audio Button */}
+                <div className="relative">
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    onChange={handleAudioUpload}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    id="audio-upload"
+                  />
+                  <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 flex items-center justify-center gap-2">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-5 w-5"
+                    >
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="7,10 12,15 17,10" />
+                      <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    Upload audio
+                  </Button>
+                </div>
+
+                {/* Uploaded Sounds List */}
+                <div className="space-y-3 max-h-[500px] overflow-y-auto px-3 py-3">
+                  {/* Currently uploading files */}
+                  {uploadedSounds.map((sound) => (
+                                          <div 
+                        key={sound.id} 
+                        className={`bg-white border border-gray-200 rounded-lg p-4 cursor-pointer ${
+                          selectedSounds.has(sound.id) ? "ring-2 ring-blue-500 bg-blue-50" : ""
+                        }`}
+                        onClick={() => {
+                          if (!sound.isUploading) {
+                            setSelectedSounds(prev => {
+                              const newSet = new Set(prev)
+                              if (newSet.has(sound.id)) {
+                                newSet.delete(sound.id)
+                              } else {
+                                newSet.add(sound.id)
+                              }
+                              return newSet
+                            })
+                            setSelectedSoundNames(prev => {
+                              const newSet = new Set(prev)
+                              if (newSet.has(sound.name)) {
+                                newSet.delete(sound.name)
+                              } else {
+                                newSet.add(sound.name)
+                              }
+                              return newSet
+                            })
+                          }
+                        }}
+                      >
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
+                          {sound.isUploading ? (
+                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500"></div>
+                          ) : (
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="h-5 w-5 text-gray-600"
+                            >
+                              <path d="M9 18V5l12-2v13" />
+                              <circle cx="6" cy="18" r="3" />
+                              <circle cx="18" cy="16" r="3" />
+                            </svg>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          {editingSoundId === sound.id ? (
+                            <input
+                              type="text"
+                              value={editingSoundName}
+                              onChange={(e) => setEditingSoundName(e.target.value)}
+                              className="w-full text-sm font-medium text-gray-900 bg-transparent border-b border-gray-300 focus:outline-none focus:border-blue-500"
+                              autoFocus
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  handleSaveEdit()
+                                } else if (e.key === 'Escape') {
+                                  handleCancelEdit()
+                                }
+                              }}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          ) : (
+                            <p className="text-sm font-medium text-gray-900 truncate">
+                              {sound.name}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          {sound.isUploading ? (
+                            <span className="text-sm text-gray-500">Uploading...</span>
+                          ) : editingSoundId === sound.id ? (
+                            <>
+                              <button 
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleSaveEdit()
+                                }}
+                                className="text-sm text-green-600 hover:text-green-800 font-medium"
+                              >
+                                Save
+                              </button>
+                              <button 
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleCancelEdit()
+                                }}
+                                className="text-sm text-gray-600 hover:text-gray-800 font-medium"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button 
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleEditSound(sound.id, sound.name)
+                                }}
+                                className="text-sm text-blue-600 hover:text-blue-800 font-medium"
+                              >
+                                Edit
+                              </button>
+                              <button 
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleDeleteSound(sound.id)
+                                }}
+                                className="text-sm text-red-600 hover:text-red-800 font-medium"
+                              >
+                                Delete
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Server-side user audio files */}
+                  {isLoadingUserAudio ? (
+                    // Loading skeleton
+                    Array.from({ length: 3 }).map((_, index) => (
+                      <div key={`loading-${index}`} className="bg-white border border-gray-200 rounded-lg p-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
+                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-gray-300"></div>
+                          </div>
+                          <div className="flex-1">
+                            <div className="h-4 bg-gray-200 rounded animate-pulse"></div>
+                          </div>
+                          <div className="flex gap-2">
+                            <div className="h-4 w-12 bg-gray-200 rounded animate-pulse"></div>
+                            <div className="h-4 w-12 bg-gray-200 rounded animate-pulse"></div>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  ) : userAudioFiles.length > 0 ? (
+                    userAudioFiles.map((audioFile) => (
+                      <div 
+                        key={`server-${audioFile.id}-${audioFile.updated_at}`} 
+                        className={`bg-white border border-gray-200 rounded-lg p-4 cursor-pointer ${
+                          selectedSounds.has(`server-${audioFile.id}`) ? "ring-2 ring-blue-500 bg-blue-50" : ""
+                        }`}
+                        onClick={() => {
+                          setSelectedSounds(prev => {
+                            const newSet = new Set(prev)
+                            if (newSet.has(`server-${audioFile.id}`)) {
+                              newSet.delete(`server-${audioFile.id}`)
+                            } else {
+                              newSet.add(`server-${audioFile.id}`)
+                            }
+                            return newSet
+                          })
+                          setSelectedSoundNames(prev => {
+                            const newSet = new Set(prev)
+                            if (newSet.has(audioFile.name)) {
+                              newSet.delete(audioFile.name)
+                            } else {
+                              newSet.add(audioFile.name)
+                            }
+                            return newSet
+                          })
+                        }}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center relative group">
+                            <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all duration-200 flex items-center justify-center z-30">
+                              <div className={`transition-opacity duration-200 ${
+                                'opacity-0 group-hover:opacity-100'
+                              }`}>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    playAudio(`server-${audioFile.id}`, audioFile.audio_file)
+                                  }}
+                                  className="p-1.5 bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 transition-all duration-200"
+                                >
+                                  {currentlyPlaying === `server-${audioFile.id}` ? (
+                                    <svg
+                                      xmlns="http://www.w3.org/2000/svg"
+                                      viewBox="0 0 24 24"
+                                      fill="currentColor"
+                                      className="h-4 w-4 text-white"
+                                    >
+                                      <rect x="6" y="4" width="4" height="16" />
+                                      <rect x="14" y="4" width="4" height="16" />
+                                    </svg>
+                                  ) : (
+                                    <svg
+                                      xmlns="http://www.w3.org/2000/svg"
+                                      viewBox="0 0 24 24"
+                                      fill="currentColor"
+                                      className="h-4 w-4 text-white"
+                                    >
+                                      <path d="M8 5v14l11-7z" />
+                                    </svg>
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="h-5 w-5 text-gray-600"
+                            >
+                              <path d="M9 18V5l12-2v13" />
+                              <circle cx="6" cy="18" r="3" />
+                              <circle cx="18" cy="16" r="3" />
+                            </svg>
+                            {currentlyPlaying === `server-${audioFile.id}` && (
+                              <div className="absolute inset-0 bg-black bg-opacity-30 flex items-center justify-center z-20">
+                                <div className="flex items-center gap-1">
+                                  <div className="w-1 h-3 bg-white rounded-full animate-pulse"></div>
+                                  <div className="w-1 h-4 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.1s' }}></div>
+                                  <div className="w-1 h-3 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
+                                  <div className="w-1 h-5 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.3s' }}></div>
+                                  <div className="w-1 h-3 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            {editingSoundId === `server-${audioFile.id}` ? (
+                              <input
+                                type="text"
+                                value={editingSoundName}
+                                onChange={(e) => setEditingSoundName(e.target.value)}
+                                className="w-full text-sm font-medium text-gray-900 bg-transparent border-b border-gray-300 focus:outline-none focus:border-blue-500"
+                                autoFocus
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    handleSaveEdit()
+                                  } else if (e.key === 'Escape') {
+                                    handleCancelEdit()
+                                  }
+                                }}
+                                onClick={(e) => e.stopPropagation()}
+                              />
+                            ) : (
+                              <>
+                                <p className="text-sm font-medium text-gray-900 truncate">
+                                  {audioFile.name}
+                                </p>
+                                <p className="text-xs text-gray-500">
+                                  {Math.round(audioFile.duration || 0)}s • {Math.round(audioFile.file_size / 1024)}KB
+                                </p>
+                              </>
+                            )}
+                          </div>
+                          <div className="flex gap-2">
+                            {isUpdatingAudio === `server-${audioFile.id}` ? (
+                              <span className="text-sm text-gray-500">Updating...</span>
+                            ) : editingSoundId === `server-${audioFile.id}` ? (
+                              <>
+                                <button 
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleSaveEdit()
+                                  }}
+                                  className="text-sm text-green-600 hover:text-green-800 font-medium"
+                                >
+                                  Save
+                                </button>
+                                <button 
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleCancelEdit()
+                                  }}
+                                  className="text-sm text-gray-600 hover:text-gray-800 font-medium"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button 
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleEditSound(`server-${audioFile.id}`, audioFile.name)
+                                  }}
+                                  className="text-sm text-blue-600 hover:text-blue-800 font-medium"
+                                >
+                                  Edit
+                                </button>
+                                <button 
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleDeleteSound(`server-${audioFile.id}`)
+                                  }}
+                                  className="text-sm text-red-600 hover:text-red-800 font-medium"
+                                >
+                                  Delete
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  ) : uploadedSounds.length === 0 && (
+                    <div className="text-center py-8 text-gray-500">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-12 w-12 mx-auto mb-3 text-gray-300"
+                      >
+                        <path d="M9 18V5l12-2v13" />
+                        <circle cx="6" cy="18" r="3" />
+                        <circle cx="18" cy="16" r="3" />
+                      </svg>
+                      <p className="text-sm">No uploaded sounds yet</p>
+                      <p className="text-xs text-gray-400 mt-1">Upload your first audio file</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+          
+          {/* Save and Cancel Buttons */}
+          <div className="flex justify-end gap-3 p-6 pt-4 border-t border-gray-200 bg-white">
+            <Button variant="outline" onClick={() => setIsSoundsModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={async () => {
+                // Save the selected sounds to the campaign
+                console.log("Current selectedSounds:", Array.from(selectedSounds))
+                console.log("Current selectedSoundNames:", Array.from(selectedSoundNames))
+                
+                if (selectedSounds.size > 0) {
+                  try {
+                    // Separate TikTok sound IDs and user audio IDs
+                    const tiktokSoundIds: number[] = []
+                    const userAudioIds: number[] = []
+                    
+                    selectedSounds.forEach(soundId => {
+                      if (soundId.startsWith('tiktok-')) {
+                        const id = parseInt(soundId.replace('tiktok-', ''))
+                        if (!isNaN(id)) {
+                          tiktokSoundIds.push(id)
+                        }
+                      } else if (soundId.startsWith('server-')) {
+                        const id = parseInt(soundId.replace('server-', ''))
+                        if (!isNaN(id)) {
+                          userAudioIds.push(id)
+                        }
+                      }
+                      // Note: We skip 'no-sound' and uploaded sounds that don't have server IDs
+                    })
+                    
+                    console.log("TikTok sound IDs to save:", tiktokSoundIds)
+                    console.log("User audio IDs to save:", userAudioIds)
+                    
+                    const jwtToken = localStorage.getItem("jwtToken")
+                    const response = await fetch(`${baseUrl}/update-campaign-sounds/${campaign.id}/`, {
+                      method: "POST",
+                      headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${jwtToken}`,
+                      },
+                      body: JSON.stringify({
+                        tiktok_sound_ids: tiktokSoundIds,
+                        user_audio_ids: userAudioIds
+                      }),
+                    })
+                    
+                    if (!response.ok) {
+                      throw new Error(`Failed to update campaign sounds: ${response.status}`)
+                    }
+                    
+                    const responseData = await response.json()
+                    console.log("Campaign sounds updated successfully:", responseData)
+                    
+                    // Close the modal on success
+                    setIsSoundsModalOpen(false)
+                  } catch (error) {
+                    console.error("Error updating campaign sounds:", error)
+                    // You can add user notification here if needed
+                    // For now, keep the modal open so user can retry
+                  }
+                } else {
+                  // No sounds selected, just close the modal
+                  setIsSoundsModalOpen(false)
+                }
+              }}
+              disabled={selectedSounds.size === 0}
+            >
+              Save
+            </Button>
+          </div>
+        </div>
         </DialogContent>
       </Dialog>
     </div>
