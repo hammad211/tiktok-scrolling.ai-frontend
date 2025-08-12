@@ -70,6 +70,14 @@ interface AIAvatar {
   selected?: boolean
 }
 
+interface DefaultAvatar {
+  id: number
+  url: string
+  file?: string
+  created_at?: string
+  selected?: boolean
+}
+
 interface ProductDemo {
   id: number
   url: string
@@ -127,6 +135,7 @@ export default function CampaignPage() {
   const [isUGCModalOpen, setIsUGCModalOpen] = useState<boolean>(false)
   const [uploadedVideos, setUploadedVideos] = useState<UploadedVideo[]>([])
   const [aiAvatars, setAiAvatars] = useState<AIAvatar[]>([])
+  const [defaultAvatars, setDefaultAvatars] = useState<DefaultAvatar[]>([])
   const [selectedVideos, setSelectedVideos] = useState<Set<string>>(new Set())
   const [ugcLoading, setUgcLoading] = useState<boolean>(false)
   const [ugcSaving, setUgcSaving] = useState<boolean>(false)
@@ -693,20 +702,30 @@ export default function CampaignPage() {
       // Set UGC videos with selection status  
       setAiAvatars(data.ugc_videos?.videos || [])
       
+      // Set default avatars with selection status
+      setDefaultAvatars(data.default_avatars?.avatars || [])
+      
       // Pre-select videos based on API response
       const preSelectedVideos = new Set<string>()
       
       // Add selected uploaded videos
       data.uploaded_videos?.videos?.forEach((video: UploadedVideo) => {
         if (video.selected) {
-          preSelectedVideos.add(video.id.toString())
+          preSelectedVideos.add(`uploaded-${video.id}`)
         }
       })
       
       // Add selected UGC videos
       data.ugc_videos?.videos?.forEach((video: AIAvatar) => {
         if (video.selected) {
-          preSelectedVideos.add(video.id.toString())
+          preSelectedVideos.add(`ugc-${video.id}`)
+        }
+      })
+      
+      // Add selected default avatars
+      data.default_avatars?.avatars?.forEach((avatar: DefaultAvatar) => {
+        if (avatar.selected) {
+          preSelectedVideos.add(`default-${avatar.id}`)
         }
       })
       
@@ -716,19 +735,21 @@ export default function CampaignPage() {
       console.error("Error fetching campaign videos", err)
       setUploadedVideos([])
       setAiAvatars([])
+      setDefaultAvatars([])
       setSelectedVideos(new Set())
     } finally {
       setUgcLoading(false)
     }
   }
 
-  const handleVideoSelect = (videoId: string) => {
+  const handleVideoSelect = (videoId: string, videoType: 'uploaded' | 'ugc' | 'default') => {
+    const prefixedId = `${videoType}-${videoId}`
     setSelectedVideos(prev => {
       const newSelected = new Set(prev)
-      if (newSelected.has(videoId)) {
-        newSelected.delete(videoId)
+      if (newSelected.has(prefixedId)) {
+        newSelected.delete(prefixedId)
       } else {
-        newSelected.add(videoId)
+        newSelected.add(prefixedId)
       }
       return newSelected
     })
@@ -787,14 +808,18 @@ export default function CampaignPage() {
       const jwtToken = localStorage.getItem("jwtToken")
       const selectedVideosArray = Array.from(selectedVideos)
       
-      // Separate UGC videos and uploaded videos based on which tab they came from
+      // Separate videos by type based on prefixed IDs
       const ugcVideoIds = aiAvatars
-        .filter(video => selectedVideosArray.includes(video.id.toString()))
+        .filter(video => selectedVideosArray.includes(`ugc-${video.id}`))
         .map(video => video.id)
       
       const uploadedVideoIds = uploadedVideos
-        .filter(video => selectedVideosArray.includes(video.id.toString()))
+        .filter(video => selectedVideosArray.includes(`uploaded-${video.id}`))
         .map(video => video.id)
+      
+      const defaultAvatarIds = defaultAvatars
+        .filter(avatar => selectedVideosArray.includes(`default-${avatar.id}`))
+        .map(avatar => avatar.id)
       
       // Save all selected videos in a single API call
       const res = await fetch(`${baseUrl}/update-uploaded-video-campaign/${campaign.id}/`, {
@@ -805,7 +830,8 @@ export default function CampaignPage() {
         },
         body: JSON.stringify({
           ugcVideoIds: ugcVideoIds,
-          uploadedVideoIds: uploadedVideoIds
+          uploadedVideoIds: uploadedVideoIds,
+          defaultAvatarIds: defaultAvatarIds
         }),
       })
 
@@ -817,12 +843,18 @@ export default function CampaignPage() {
       console.log("Campaign videos saved successfully:", responseData.message)
       console.log("Updated video arrays:", responseData.updated_video_arrays)
       
-      // Show generating state and close modal
-      setUgcGenerating(true)
-      setIsUGCModalOpen(false)
-      
-      // Start polling for campaign status updates
-      startUGCGenerationPolling()
+      // Check if the update was successful
+      if (responseData.status === "updated") {
+        // Close modal since update was successful
+        setIsUGCModalOpen(false)
+        
+        // Refresh campaign data to reflect changes
+        await fetchCampaign(currentPage)
+      } else {
+        // Handle other status responses if needed
+        console.log("Unexpected response status:", responseData.status)
+        setIsUGCModalOpen(false)
+      }
       
     } catch (err) {
       console.error("Error saving campaign videos:", err)
@@ -2054,7 +2086,7 @@ export default function CampaignPage() {
                 Uploaded Videos
                 {uploadedVideos.length > 0 && (
                   <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full">
-                    {uploadedVideos.filter(v => selectedVideos.has(v.id.toString())).length}/{uploadedVideos.length}
+                    {uploadedVideos.filter(v => selectedVideos.has(`uploaded-${v.id}`)).length}/{uploadedVideos.length}
                   </span>
                 )}
               </TabsTrigger>
@@ -2062,11 +2094,18 @@ export default function CampaignPage() {
                 UGC Videos
                 {aiAvatars.length > 0 && (
                   <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full">
-                    {aiAvatars.filter(v => selectedVideos.has(v.id.toString())).length}/{aiAvatars.length}
+                    {aiAvatars.filter(v => selectedVideos.has(`ugc-${v.id}`)).length}/{aiAvatars.length}
                   </span>
                 )}
               </TabsTrigger>
-              <TabsTrigger value="default-ugc">Default UGC Avatars</TabsTrigger>
+              <TabsTrigger value="default-ugc">
+                Default Avatars
+                {defaultAvatars.length > 0 && (
+                  <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full">
+                    {defaultAvatars.filter(v => selectedVideos.has(`default-${v.id}`)).length}/{defaultAvatars.length}
+                  </span>
+                )}
+              </TabsTrigger>
             </TabsList>
             
             <TabsContent value="uploaded-videos" className="mt-4">
@@ -2085,11 +2124,11 @@ export default function CampaignPage() {
                       <div key={video.id} className="relative group cursor-pointer">
                         <div
                           className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${
-                            selectedVideos.has(video.id.toString())
+                            selectedVideos.has(`uploaded-${video.id}`)
                               ? "border-blue-500 bg-blue-50"
                               : "border-gray-200 hover:border-gray-300"
                           }`}
-                          onClick={() => handleVideoSelect(video.id.toString())}
+                          onClick={() => handleVideoSelect(video.id.toString(), 'uploaded')}
                         >
                           <video
                             src={video.url}
@@ -2098,7 +2137,7 @@ export default function CampaignPage() {
                             onMouseEnter={(e) => e.currentTarget.play()}
                             onMouseLeave={(e) => e.currentTarget.pause()}
                           />
-                          {selectedVideos.has(video.id.toString()) && (
+                          {selectedVideos.has(`uploaded-${video.id}`) && (
                             <div className="absolute top-2 right-2 bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center">
                               ✓
                             </div>
@@ -2127,11 +2166,11 @@ export default function CampaignPage() {
                       <div key={avatar.id} className="relative group cursor-pointer">
                         <div
                           className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${
-                            selectedVideos.has(avatar.id.toString())
+                            selectedVideos.has(`ugc-${avatar.id}`)
                               ? "border-blue-500 bg-blue-50"
                               : "border-gray-200 hover:border-gray-300"
                           }`}
-                          onClick={() => handleVideoSelect(avatar.id.toString())}
+                          onClick={() => handleVideoSelect(avatar.id.toString(), 'ugc')}
                         >
                           <video
                             src={avatar.url}
@@ -2140,7 +2179,7 @@ export default function CampaignPage() {
                             onMouseEnter={(e) => e.currentTarget.play()}
                             onMouseLeave={(e) => e.currentTarget.pause()}
                           />
-                          {selectedVideos.has(avatar.id.toString()) && (
+                          {selectedVideos.has(`ugc-${avatar.id}`) && (
                             <div className="absolute top-2 right-2 bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center">
                               ✓
                             </div>
@@ -2155,9 +2194,43 @@ export default function CampaignPage() {
             
             <TabsContent value="default-ugc" className="mt-4">
               <div className="max-h-96 overflow-y-auto">
-                <div className="flex justify-center items-center h-32">
-                  <div className="text-center text-gray-500">No default UGC avatars available</div>
-                </div>
+                {ugcLoading ? (
+                  <div className="flex justify-center items-center h-32">
+                    <div className="text-center">Loading campaign videos...</div>
+                  </div>
+                ) : defaultAvatars.length === 0 ? (
+                  <div className="flex justify-center items-center h-32">
+                    <div className="text-center text-gray-500">No default avatars found</div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                    {defaultAvatars.map((avatar) => (
+                      <div key={avatar.id} className="relative group cursor-pointer">
+                        <div
+                          className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${
+                            selectedVideos.has(`default-${avatar.id}`)
+                              ? "border-blue-500 bg-blue-50"
+                              : "border-gray-200 hover:border-gray-300"
+                          }`}
+                          onClick={() => handleVideoSelect(avatar.id.toString(), 'default')}
+                        >
+                          <video
+                            src={avatar.url}
+                            className="w-full h-full object-cover"
+                            muted
+                            onMouseEnter={(e) => e.currentTarget.play()}
+                            onMouseLeave={(e) => e.currentTarget.pause()}
+                          />
+                          {selectedVideos.has(`default-${avatar.id}`) && (
+                            <div className="absolute top-2 right-2 bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center">
+                              ✓
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </TabsContent>
           </Tabs>

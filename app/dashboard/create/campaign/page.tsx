@@ -22,6 +22,7 @@ interface VideoItem {
   thumbnail?: string
   title?: string
   status?: string
+  type: "ugc" | "avatar" | "uploaded" // Add type field
 }
 
 export default function CreateCampaignPage() {
@@ -43,6 +44,8 @@ export default function CreateCampaignPage() {
   const [description, setDescription] = useState("")
   const [demoVideos, setDemoVideos] = useState<VideoItem[]>([])
   const [ugcVideos, setUgcVideos] = useState<VideoItem[]>([])
+  const [avatarVideos, setAvatarVideos] = useState<VideoItem[]>([])
+  const [uploadedVideos, setUploadedVideos] = useState<VideoItem[]>([])
   const [generatingVideos, setGeneratingVideos] = useState<VideoItem[]>([])
   const [selectedVideos, setSelectedVideos] = useState<string[]>([])
   const [selectedDemos, setSelectedDemos] = useState<string[]>([])
@@ -101,7 +104,10 @@ export default function CreateCampaignPage() {
     try {
       localStorage.removeItem("selectedImageId")
       const tokenuser = JSON.parse(user || "{}")
-      const res = await fetch(`${baseUrl}/get-all-videos/`, {
+      const jwtToken = localStorage.getItem("jwtToken") || "{}"
+
+      // Fetch all videos using the combined API
+      const res = await fetch(`${baseUrl}/get-all-videos-combined/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -115,7 +121,32 @@ export default function CreateCampaignPage() {
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
       const data = await res.json()
 
-      setUgcVideos(data.videos || [])
+      // Process videos and categorize them by type
+      const ugcVideosWithType = (data.videos || [])
+        .filter((video: any) => video.type === "ugc_video")
+        .map((video: any) => ({
+          ...video,
+          type: "ugc" as const
+        }))
+      
+      const avatarVideosWithType = (data.videos || [])
+        .filter((video: any) => video.type === "default_avatar")
+        .map((video: any) => ({
+          ...video,
+          type: "avatar" as const
+        }))
+      
+      const uploadedVideosWithType = (data.videos || [])
+        .filter((video: any) => video.type === "uploaded_video")
+        .map((video: any) => ({
+          ...video,
+          type: "uploaded" as const
+        }))
+
+      setUgcVideos(ugcVideosWithType)
+      setAvatarVideos(avatarVideosWithType)
+      setUploadedVideos(uploadedVideosWithType)
+
       // Clear the generatingVideos array since they should now be in ugcVideos
       setGeneratingVideos((prev) => prev.filter((video) => video.status === "generating" || video.status === "pending"))
     } catch (err) {
@@ -243,7 +274,8 @@ export default function CreateCampaignPage() {
   }
 
   const handleNextPage = () => {
-    const totalPages = Math.ceil(ugcVideos.length / videosPerPage)
+    const allVideos = [...uploadedVideos, ...ugcVideos, ...avatarVideos]
+    const totalPages = Math.ceil(allVideos.length / videosPerPage)
     if (currentPage < totalPages) {
       setCurrentPage((prev) => prev + 1)
     }
@@ -265,6 +297,30 @@ export default function CreateCampaignPage() {
       // Get the user's selected TikTok account
       const selectedAccountId = tokenuser?.user?.selected_tiktok_account || null
       
+      // Categorize selected videos by type
+      const allVideos = [...uploadedVideos, ...ugcVideos, ...avatarVideos]
+      const uploadedVideoIds: number[] = []
+      const ugcVideoIds: number[] = []
+      const defaultAvatarIds: number[] = []
+
+      selectedVideos.forEach(selectedId => {
+        const video = allVideos.find(v => v.id === selectedId)
+        if (video) {
+          const videoId = parseInt(selectedId)
+          switch (video.type) {
+            case "uploaded":
+              uploadedVideoIds.push(videoId)
+              break
+            case "ugc":
+              ugcVideoIds.push(videoId)
+              break
+            case "avatar":
+              defaultAvatarIds.push(videoId)
+              break
+          }
+        }
+      })
+      
       const response = await fetch(`${baseUrl}/create-campaign/`, {
         method: "POST",
         headers: {
@@ -274,11 +330,13 @@ export default function CreateCampaignPage() {
         body: JSON.stringify({
           email: tokenuser?.user?.email,
           productId: selectedProduct,
-          ugcVideoIds: selectedVideos.filter(id => id !== "none").map(id => parseInt(id)),
           demoVideoIds: selectedDemos.filter(id => id !== "none").map(id => parseInt(id)),
           name: selectedProductName,
           description: selectedProductDescription,
-          selected_tiktok_account_id: selectedAccountId // Include the selected TikTok account
+          uploadedVideoIds: uploadedVideoIds,
+          ugcVideoIds: ugcVideoIds,
+          defaultAvatarIds: defaultAvatarIds,
+          selected_tiktok_account_id: selectedAccountId
         }),
       })
 
@@ -385,87 +443,139 @@ export default function CreateCampaignPage() {
 
   // Video selection step
   const renderVideosStep = () => {
-    const totalPages = Math.ceil(ugcVideos.length / videosPerPage)
+    // Combine all videos in the specified order: uploaded, ugc, then avatar
+    const allVideos = [...uploadedVideos, ...ugcVideos, ...avatarVideos]
+    const totalPages = Math.ceil(allVideos.length / videosPerPage)
     const startIndex = (currentPage - 1) * videosPerPage
     const endIndex = startIndex + videosPerPage
-    const currentVideos = ugcVideos.slice(startIndex, endIndex)
+    const currentVideos = allVideos.slice(startIndex, endIndex)
+
+    const getTypeBadge = (type: string) => {
+      switch (type) {
+        case "ugc":
+          return (
+            <div className="absolute top-2 left-2 bg-blue-500 text-white text-xs px-2 py-1 rounded-md font-medium">
+              UGC
+            </div>
+          )
+        case "avatar":
+          return (
+            <div className="absolute top-2 left-2 bg-green-500 text-white text-xs px-2 py-1 rounded-md font-medium">
+              Avatar
+            </div>
+          )
+        case "uploaded":
+          return (
+            <div className="absolute top-2 left-2 bg-purple-500 text-white text-xs px-2 py-1 rounded-md font-medium">
+              Uploaded
+            </div>
+          )
+        default:
+          return null
+      }
+    }
 
     return (
-      <>
-        <h1 className="text-3xl font-bold text-center mb-2">Choose your UGC videos</h1>
-        <p className="text-muted-foreground text-center mb-4">Select UGC videos for your hooks (you can select multiple)</p>
+      <div className="w-full flex flex-col items-center pt-8">
+        {/* Header Section */}
+        <div className="w-full text-center mb-8">
+          <h1 className="text-3xl font-bold mb-2">Choose your videos</h1>
+          <p className="text-muted-foreground mb-6">Select videos for your hooks (you can select multiple)</p>
 
-        {error && <div className="bg-destructive/15 text-destructive p-4 rounded-md mb-6 w-full max-w-xl">{error}</div>}
+          {/* Video Type Legend */}
+          <div className="flex justify-center items-center gap-4 mb-6">
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 bg-blue-500 rounded"></div>
+              <span className="text-sm text-gray-600">UGC Videos</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 bg-green-500 rounded"></div>
+              <span className="text-sm text-gray-600">Avatar Videos</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 bg-purple-500 rounded"></div>
+              <span className="text-sm text-gray-600">Uploaded Videos</span>
+            </div>
+          </div>
 
+          {error && <div className="bg-destructive/15 text-destructive p-4 rounded-md mb-6 w-full max-w-xl mx-auto">{error}</div>}
+        </div>
+
+        {/* Pagination Section */}
         <div className="flex justify-center items-center mb-8">
           <button
             onClick={handlePrevPage}
             disabled={currentPage === 1}
-            className="p-1 rounded-full disabled:opacity-50"
+            className="p-1 rounded-full disabled:opacity-50 hover:bg-gray-100 transition-colors"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
-          <span className="mx-4 text-sm">
+          <span className="mx-4 text-sm font-medium">
             Page {currentPage} of {Math.max(1, totalPages)}
           </span>
           <button
             onClick={handleNextPage}
             disabled={currentPage >= totalPages}
-            className="p-1 rounded-full disabled:opacity-50"
+            className="p-1 rounded-full disabled:opacity-50 hover:bg-gray-100 transition-colors"
           >
             <ChevronRight className="h-5 w-5" />
           </button>
         </div>
 
-        {isLoading ? (
-          <div className="flex justify-center items-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <span className="ml-2">Loading videos...</span>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4 mb-12 w-full max-w-6xl">
-            {currentVideos.length > 0 ? (
-              currentVideos.map((video) => (
-                <div
-                  key={video.id}
-                  className={`relative aspect-[9/16] rounded-md overflow-hidden cursor-pointer border-2 ${
-                    selectedVideos.includes(video.id) ? "border-black" : "border-transparent"
-                  }`}
-                  onClick={() => selectVideo(video.id)}
-                >
-                  <video
-                    src={video.url}
-                    className="w-full h-full object-cover"
-                    preload="metadata"
-                    muted
-                    playsInline
-                    onMouseOver={(e) => e.currentTarget.play()}
-                    onMouseOut={(e) => {
-                      e.currentTarget.pause()
-                      e.currentTarget.currentTime = 0
-                    }}
-                  />
-                  {selectedVideos.includes(video.id) && (
-                    <div className="absolute top-2 right-2 h-6 w-6 rounded-full bg-black flex items-center justify-center">
-                      <Check className="h-4 w-4 text-white" />
-                    </div>
-                  )}
+        {/* Video Grid Section */}
+        <div className="w-full flex justify-center mb-8">
+          {isLoading ? (
+            <div className="flex justify-center items-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              <span className="ml-2">Loading videos...</span>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4 w-full max-w-6xl">
+              {currentVideos.length > 0 ? (
+                currentVideos.map((video) => (
+                  <div
+                    key={`${video.type}-${video.id}`}
+                    className={`relative aspect-[9/16] rounded-md overflow-hidden cursor-pointer border-2 transition-all ${
+                      selectedVideos.includes(video.id) ? "border-black shadow-lg" : "border-transparent hover:border-gray-300"
+                    }`}
+                    onClick={() => selectVideo(video.id)}
+                  >
+                    <video
+                      src={video.url}
+                      className="w-full h-full object-cover"
+                      preload="metadata"
+                      muted
+                      playsInline
+                      onMouseOver={(e) => e.currentTarget.play()}
+                      onMouseOut={(e) => {
+                        e.currentTarget.pause()
+                        e.currentTarget.currentTime = 0
+                      }}
+                    />
+                    {getTypeBadge(video.type)}
+                    {selectedVideos.includes(video.id) && (
+                      <div className="absolute top-2 right-2 h-6 w-6 rounded-full bg-black flex items-center justify-center">
+                        <Check className="h-4 w-4 text-white" />
+                      </div>
+                    )}
+                  </div>
+                ))
+              ) : (
+                <div className="col-span-full text-center py-12 text-muted-foreground">
+                  No videos found. Please try again later.
                 </div>
-              ))
-            ) : (
-              <div className="col-span-full text-center py-12 text-muted-foreground">
-                No videos found. Please try again later.
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
+        </div>
         
+        {/* Footer Section */}
         {selectedVideos.length > 0 && (
-          <div className="text-center mb-4 text-sm text-muted-foreground">
+          <div className="text-center mb-8 text-sm text-muted-foreground">
             {selectedVideos.length} video{selectedVideos.length > 1 ? 's' : ''} selected
           </div>
         )}
-      </>
+      </div>
     )
   }
 
@@ -531,14 +641,15 @@ export default function CreateCampaignPage() {
   }
 
   return (
-    <div className="w-full flex flex-col items-center justify-center p-6 bg-gray-50">
+    <div className="w-full flex flex-col items-center justify-start p-6 bg-gray-50 min-h-screen pt-12">
       <div className="w-full max-w-6xl flex flex-col items-center">
         {step === "format" && renderFormatStep()}
         {step === "products" && renderProductsStep()}
         {step === "videos" && renderVideosStep()}
         {step === "demos" && renderDemosStep()}
 
-        <div className="flex gap-4">
+        {/* Navigation Buttons */}
+        <div className="flex gap-4 mt-8 mb-8">
           <Button variant="outline" className="px-8 rounded-full" onClick={handleBack}>
             Back
           </Button>

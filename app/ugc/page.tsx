@@ -136,6 +136,7 @@ export default function UGCAdCreator() {
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
   const [selectedAvatar, setSelectedAvatar] = useState(0)
   const [selectedUgc, setSelectedUgc] = useState(0)
+  const [selectedUploaded, setSelectedUploaded] = useState(0)
   const [selectedDemo, setSelectedDemo] = useState(1)
   const [currentHookIndex, setCurrentHookIndex] = useState(0)
   const [demos, setDemos] = useState<Array<{ id: string; url: string }>>([])
@@ -195,12 +196,20 @@ export default function UGCAdCreator() {
   const [connectedAccounts, setConnectedAccounts] = useState<any[]>([])
   const [isLoadingAccounts, setIsLoadingAccounts] = useState(false)
 
+  // Loading states for different sections
+  const [isLoadingAvatars, setIsLoadingAvatars] = useState(true)
+  const [isLoadingUgc, setIsLoadingUgc] = useState(true)
+  const [isLoadingUploads, setIsLoadingUploads] = useState(true)
+  const [isLoadingVideos, setIsLoadingVideos] = useState(true)
+
   const selectedItem =
     selectedAvatar >= 0 && avatars[selectedAvatar]
       ? avatars[selectedAvatar]
       : selectedUgc >= 0 && ugc[selectedUgc]
         ? ugc[selectedUgc]
-        : null
+        : selectedUploaded >= 0 && avatarsuploads[selectedUploaded]
+          ? avatarsuploads[selectedUploaded]
+          : null
   const getAuthDetails = () => {
     const jwtToken = localStorage.getItem("jwtToken") || "{}"
     const user = JSON.parse(localStorage.getItem("user") || "{}")
@@ -387,6 +396,7 @@ export default function UGCAdCreator() {
 
   const getData = async (endpoint: string, method: "images" | "videos") => {
     try {
+      setIsLoadingVideos(true)
       localStorage.removeItem("selectedImageId")
       const user = JSON.parse(localStorage.getItem("user") || "{}")
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
@@ -407,6 +417,8 @@ export default function UGCAdCreator() {
       }
     } catch (err) {
       console.error(`Error fetching ${method}`, err)
+    } finally {
+      setIsLoadingVideos(false)
     }
   }
 
@@ -538,18 +550,16 @@ export default function UGCAdCreator() {
   useEffect(() => {
     const fetchAvatars = async () => {
       try {
+        setIsLoadingAvatars(true)
         const jwtToken = localStorage.getItem("jwtToken") || "{}"
         const user = JSON.parse(localStorage.getItem("user") || "{}")
 
-        const res = await fetch(`${baseUrl}/get-all-avatars/`, {
+        const res = await fetch(`${baseUrl}/get-all-default-avatars/`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${jwtToken}`,
           },
-          body: JSON.stringify({
-            email: user?.user?.email,
-          }),
         })
 
         if (!res.ok) {
@@ -557,11 +567,13 @@ export default function UGCAdCreator() {
         }
 
         const data = await res.json()
-        console.log("Fetched avatars:", data.avatars)
-        setAvatars(data.avatars || [])
+        console.log("Fetched default avatars:", data.default_avatars)
+        setAvatars(data.default_avatars || [])
       } catch (error) {
         console.error("Error fetching avatars:", error)
         setAvatars([])
+      } finally {
+        setIsLoadingAvatars(false)
       }
     }
 
@@ -571,6 +583,7 @@ export default function UGCAdCreator() {
   useEffect(() => {
     const fetchUgc = async () => {
       try {
+        setIsLoadingUgc(true)
         const jwtToken = localStorage.getItem("jwtToken") || "{}"
         const user = JSON.parse(localStorage.getItem("user") || "{}")
 
@@ -595,6 +608,8 @@ export default function UGCAdCreator() {
       } catch (error) {
         console.error("Error fetching ugc videos:", error)
         setUgc([])
+      } finally {
+        setIsLoadingUgc(false)
       }
     }
 
@@ -604,10 +619,11 @@ export default function UGCAdCreator() {
   useEffect(() => {
     const fetchAvatarsUploads = async () => {
       try {
+        setIsLoadingUploads(true)
         const jwtToken = localStorage.getItem("jwtToken") || "{}"
         const user = JSON.parse(localStorage.getItem("user") || "{}")
 
-        const res = await fetch(`${baseUrl}/get-all-avatars-by-id/`, {
+        const res = await fetch(`${baseUrl}/get-all-uploaded-videos-by-id/`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -623,11 +639,13 @@ export default function UGCAdCreator() {
         }
 
         const data = await res.json()
-        console.log("Fetched avatars:", data.avatars)
-        setAvatarsUploads(data.avatars || [])
+        console.log("Fetched uploaded videos:", data.uploaded_videos)
+        setAvatarsUploads(data.uploaded_videos || [])
       } catch (error) {
         console.error("Error fetching avatars:", error)
         setAvatarsUploads([])
+      } finally {
+        setIsLoadingUploads(false)
       }
     }
 
@@ -1208,28 +1226,38 @@ export default function UGCAdCreator() {
                   </div>
 
                   <span className="ml-auto text-gray-500 text-sm">
-                    {hooks.length > 0 ? `${currentHookIndex + 1}/${hooks.length}` : "0/0"}
+                    {isLoadingHooks ? (
+                      <div className="h-4 w-8 bg-gray-300 rounded animate-pulse"></div>
+                    ) : (
+                      hooks.length > 0 ? `${currentHookIndex + 1}/${hooks.length}` : "0/0"
+                    )}
                   </span>
                 </div>
 
                 <div className="relative bg-white rounded-full p-6 shadow-sm">
                   <div className="absolute left-4 top-1/2 -translate-y-1/2">
-                    <button onClick={goToPreviousHook}>
-                      <ChevronLeft className="h-5 w-5 text-gray-400" />
+                    <button onClick={goToPreviousHook} disabled={isLoadingHooks}>
+                      <ChevronLeft className={`h-5 w-5 ${isLoadingHooks ? 'text-gray-200' : 'text-gray-400'}`} />
                     </button>
                   </div>
 
                   {/* Editable hook text */}
-                  <input
-                    type="text"
-                    value={hookText}
-                    onChange={(e) => setHookText(e.target.value)}
-                    className="text-center px-8 text-gray-800 bg-transparent w-full focus:outline-none"
-                  />
+                  {isLoadingHooks ? (
+                    <div className="text-center px-8">
+                      <div className="h-6 bg-gray-300 rounded animate-pulse mx-auto w-3/4"></div>
+                    </div>
+                  ) : (
+                    <input
+                      type="text"
+                      value={hookText}
+                      onChange={(e) => setHookText(e.target.value)}
+                      className="text-center px-8 text-gray-800 bg-transparent w-full focus:outline-none"
+                    />
+                  )}
 
                   <div className="absolute right-4 top-1/2 -translate-y-1/2">
-                    <button onClick={goToNextHook}>
-                      <ChevronRight className="h-5 w-5 text-gray-400" />
+                    <button onClick={goToNextHook} disabled={isLoadingHooks}>
+                      <ChevronRight className={`h-5 w-5 ${isLoadingHooks ? 'text-gray-200' : 'text-gray-400'}`} />
                     </button>
                   </div>
                 </div>
@@ -1267,118 +1295,193 @@ export default function UGCAdCreator() {
 
                   <TabsContent value="default" className="mt-0">
                     <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
-                      {avatars.length > 0
-                        ? avatars.map((avatar, index) => (
-                            <button
-                              key={index}
-                              className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
-                              onClick={() => {
-                                setSelectedAvatar(index)
-                                setSelectedUgc(-1) // clear UGC selection
-                              }}
+                      {isLoadingAvatars ? (
+                        // Show loading placeholders
+                        Array.from({ length: 40 }).map((_, index) => (
+                          <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
+                        ))
+                      ) : avatars.length > 0 ? (
+                        avatars.map((avatar, index) => (
+                          <button
+                            key={index}
+                            className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
+                            onClick={() => {
+                              setSelectedAvatar(index)
+                              setSelectedUgc(-1) // clear UGC selection
+                            }}
+                          >
+                            {/* Check if the avatar is a video file (e.g., .mp4) */}
+                            {avatar.url ? (
+                              <video
+                                src={avatar.url}
+                                className="w-[80px] h-[80px] object-cover"
+                                muted
+                                loop
+                                playsInline
+                              />
+                            ) : (
+                              // If it's not a video, fallback to an image (or placeholder)
+                              <img
+                                alt={`Avatar ${index + 1}`}
+                                src={avatar.url || "/placeholder.svg?height=80&width=80"}
+                                width={80}
+                                height={80}
+                                className="w-[80px] h-[80px] object-cover"
+                              />
+                            )}
+                          </button>
+                        ))
+                      ) : (
+                        // Show empty state
+                        <div className="col-span-10 flex items-center justify-center text-gray-500 py-8">
+                          <div className="text-center">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="h-12 w-12 mx-auto mb-3 text-gray-300"
                             >
-                              {/* Check if the avatar is a video file (e.g., .mp4) */}
-                              {avatar.url ? (
-                                <video
-                                  src={avatar.url}
-                                  className="w-[80px] h-[80px] object-cover"
-                                  muted
-                                  loop
-                                  playsInline
-                                />
-                              ) : (
-                                // If it's not a video, fallback to an image (or placeholder)
-                                <img
-                                  alt={`Avatar ${index + 1}`}
-                                  src={avatar.url || "/placeholder.svg?height=80&width=80"}
-                                  width={80}
-                                  height={80}
-                                  className="w-[80px] h-[80px] object-cover"
-                                />
-                              )}
-                            </button>
-                          ))
-                        : // Show loading placeholders
-                          Array.from({ length: 40 }).map((_, index) => (
-                            <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
-                          ))}
+                              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                              <circle cx="9" cy="7" r="4" />
+                              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                            </svg>
+                            <p className="text-sm">No default avatars available</p>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </TabsContent>
 
                   <TabsContent value="my-ugc" className="mt-0">
                     <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
-                      {ugc.length > 0
-                        ? ugc.map((avatar, index) => (
-                            <button
-                              key={index}
-                              className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedUgc === index ? "ring-2 ring-blue-500" : ""}`}
-                              onClick={() => {
-                                setSelectedUgc(index)
-                                setSelectedAvatar(-1) // clear UGC selection
-                              }}
+                      {isLoadingUgc ? (
+                        // Show loading placeholders
+                        Array.from({ length: 40 }).map((_, index) => (
+                          <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
+                        ))
+                      ) : ugc.length > 0 ? (
+                        ugc.map((avatar, index) => (
+                          <button
+                            key={index}
+                            className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedUgc === index ? "ring-2 ring-blue-500" : ""}`}
+                            onClick={() => {
+                              setSelectedUgc(index)
+                              setSelectedAvatar(-1) // clear UGC selection
+                            }}
+                          >
+                            {/* Check if the avatar is a video file (e.g., .mp4) */}
+                            {avatar.url ? (
+                              <video
+                                src={avatar.url}
+                                className="w-[80px] h-[80px] object-cover"
+                                muted
+                                loop
+                                playsInline
+                              />
+                            ) : (
+                              // If it's not a video, fallback to an image (or placeholder)
+                              <img
+                                alt={`Avatar ${index + 1}`}
+                                src={avatar.url || "/placeholder.svg?height=80&width=80"}
+                                width={80}
+                                height={80}
+                                className="w-[80px] h-[80px] object-cover"
+                              />
+                            )}
+                          </button>
+                        ))
+                      ) : (
+                        // Show empty state
+                        <div className="col-span-10 flex items-center justify-center text-gray-500 py-8">
+                          <div className="text-center">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="h-12 w-12 mx-auto mb-3 text-gray-300"
                             >
-                              {/* Check if the avatar is a video file (e.g., .mp4) */}
-                              {avatar.url ? (
-                                <video
-                                  src={avatar.url}
-                                  className="w-[80px] h-[80px] object-cover"
-                                  muted
-                                  loop
-                                  playsInline
-                                />
-                              ) : (
-                                // If it's not a video, fallback to an image (or placeholder)
-                                <img
-                                  alt={`Avatar ${index + 1}`}
-                                  src={avatar.url || "/placeholder.svg?height=80&width=80"}
-                                  width={80}
-                                  height={80}
-                                  className="w-[80px] h-[80px] object-cover"
-                                />
-                              )}
-                            </button>
-                          ))
-                        : // Show loading placeholders
-                          Array.from({ length: 40 }).map((_, index) => (
-                            <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
-                          ))}
+                              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                              <circle cx="9" cy="7" r="4" />
+                              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                            </svg>
+                            <p className="text-sm">No UGC videos available</p>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </TabsContent>
 
                   <TabsContent value="uploads" className="mt-0">
                     <div className="grid grid-cols-10 gap-2 h-[400px] overflow-y-auto pt-2 pl-2">
-                      {avatarsuploads.length > 0
-                        ? avatarsuploads.map((avatar, index) => (
-                            <button
-                              key={index}
-                              className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedAvatar === index ? "ring-2 ring-blue-500" : ""}`}
-                              onClick={() => setSelectedAvatar(index)}
+                      {isLoadingUploads ? (
+                        // Show loading placeholders
+                        Array.from({ length: 40 }).map((_, index) => (
+                          <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
+                        ))
+                      ) : avatarsuploads.length > 0 ? (
+                        avatarsuploads.map((avatar, index) => (
+                          <button
+                            key={index}
+                            className={`rounded-lg overflow-hidden w-[80px] h-[80px] ${selectedUploaded === index ? "ring-2 ring-blue-500" : ""}`}
+                            onClick={() => {
+                              setSelectedUploaded(index)
+                              setSelectedAvatar(-1) // clear avatar selection
+                              setSelectedUgc(-1) // clear UGC selection
+                            }}
+                          >
+                            {/* Check if the avatar is a video file */}
+                            {avatar.url ? (
+                              <video
+                                src={avatar.url}
+                                className="w-[80px] h-[80px] object-cover"
+                                muted
+                                loop
+                                playsInline
+                              />
+                            ) : (
+                              // Fallback to Image if it's not a video
+                              <Image
+                                src={avatar.url || "/placeholder.svg?height=80&width=80"}
+                                alt={`Avatar ${index + 1}`}
+                                width={80}
+                                height={80}
+                                className="w-[80px] h-[80px] object-cover"
+                              />
+                            )}
+                          </button>
+                        ))
+                      ) : (
+                        // Show empty state
+                        <div className="col-span-10 flex items-center justify-center text-gray-500 py-8">
+                          <div className="text-center">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="h-12 w-12 mx-auto mb-3 text-gray-300"
                             >
-                              {/* Check if the avatar is a video file */}
-                              {avatar.url ? (
-                                <video
-                                  src={avatar.url}
-                                  className="w-[80px] h-[80px] object-cover"
-                                  muted
-                                  loop
-                                  playsInline
-                                />
-                              ) : (
-                                // Fallback to Image if it's not a video
-                                <Image
-                                  src={avatar.url || "/placeholder.svg?height=80&width=80"}
-                                  alt={`Avatar ${index + 1}`}
-                                  width={80}
-                                  height={80}
-                                  className="w-[80px] h-[80px] object-cover"
-                                />
-                              )}
-                            </button>
-                          ))
-                        : // Show loading placeholders
-                          Array.from({ length: 40 }).map((_, index) => (
-                            <div key={index} className="w-[80px] h-[80px] bg-gray-300 rounded-lg animate-pulse" />
-                          ))}
+                              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                              <polyline points="7,10 12,15 17,10" />
+                              <line x1="12" y1="15" x2="12" y2="3" />
+                            </svg>
+                            <p className="text-sm">No uploaded videos available</p>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </TabsContent>
                 </Tabs>
@@ -1431,7 +1534,23 @@ export default function UGCAdCreator() {
                     ))
                   ) : (
                     <div className="w-full flex items-center justify-center text-gray-500 py-4">
-                      No demos found. Add some demos to get started.
+                      <div className="text-center">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-8 w-8 mx-auto mb-2 text-gray-300"
+                        >
+                          <polygon points="23,7 16,12 23,17 23,7" />
+                          <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                        </svg>
+                        <p className="text-sm">No demos found</p>
+                        <p className="text-xs text-gray-400">Add some demos to get started</p>
+                      </div>
                     </div>
                   )}
 
@@ -1623,7 +1742,9 @@ export default function UGCAdCreator() {
                                 ? avatars[selectedAvatar].url
                                 : selectedUgc >= 0 && ugc[selectedUgc]
                                   ? ugc[selectedUgc].url
-                                  : "",
+                                  : selectedUploaded >= 0 && avatarsuploads[selectedUploaded]
+                                    ? avatarsuploads[selectedUploaded].url
+                                    : "",
                             demo_url: demos[selectedDemo - 1]?.url || "",
                             ...(selectedSound && selectedSound.startsWith('tiktok-') && {
                               sound_id: parseInt(selectedSound.replace('tiktok-', ''))
@@ -1708,75 +1829,86 @@ export default function UGCAdCreator() {
           </h2>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          {/* Videos being generated */}
-          {generatingVideos.map((video) => (
-            <div key={video.id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
-              {/* Video status: {video.status} */}
-              {video.status === "completed" && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    openTikTokModal(video.id)
-                  }}
-                  className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 48 48"
-                    fill="currentColor"
-                    className="h-4 w-4 text-white"
-                  >
-                    <path d="M36.4 13.3c-3 0-5.7-1.4-7.5-3.6v14.6c0 6.5-5.2 11.8-11.7 11.8S5.5 30.8 5.5 24.3c0-6.5 5.2-11.8 11.7-11.8 1.5 0 2.9.3 4.2.8v5.1a7.3 7.3 0 0 0-4.2-1.3c-4 0-7.2 3.3-7.2 7.2 0 4 3.2 7.2 7.2 7.2 4 0 7.2-3.3 7.2-7.2V5h5.3c.5 4.6 4.2 8.2 8.8 8.6v5.7z" />
-                  </svg>
-                </button>
-              )}
-              {video.status === "generating" ? (
-                <div className="w-full h-full flex flex-col items-center justify-center p-4">
-                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mb-2"></div>
-                  <p className="text-sm text-center text-gray-600">Generating video...</p>
+          {isLoadingVideos ? (
+            // Show loading placeholders for videos
+            Array.from({ length: 12 }).map((_, index) => (
+              <div key={`loading-video-${index}`} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+                <div className="w-full h-full bg-gray-300 animate-pulse"></div>
+              </div>
+            ))
+          ) : (
+            <>
+              {/* Videos being generated */}
+              {generatingVideos.map((video) => (
+                <div key={video.id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+                  {/* Video status: {video.status} */}
+                  {video.status === "completed" && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        openTikTokModal(video.id)
+                      }}
+                      className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 48 48"
+                        fill="currentColor"
+                        className="h-4 w-4 text-white"
+                      >
+                        <path d="M36.4 13.3c-3 0-5.7-1.4-7.5-3.6v14.6c0 6.5-5.2 11.8-11.7 11.8S5.5 30.8 5.5 24.3c0-6.5 5.2-11.8 11.7-11.8 1.5 0 2.9.3 4.2.8v5.1a7.3 7.3 0 0 0-4.2-1.3c-4 0-7.2 3.3-7.2 7.2 0 4 3.2 7.2 7.2 7.2 4 0 7.2-3.3 7.2-7.2V5h5.3c.5 4.6 4.2 8.2 8.8 8.6v5.7z" />
+                      </svg>
+                    </button>
+                  )}
+                  {video.status === "generating" ? (
+                    <div className="w-full h-full flex flex-col items-center justify-center p-4">
+                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mb-2"></div>
+                      <p className="text-sm text-center text-gray-600">Generating video...</p>
+                    </div>
+                  ) : video.status === "pending" ? (
+                    <div className="w-full h-full flex flex-col items-center justify-center p-4">
+                      <div className="animate-pulse rounded-full h-12 w-12 bg-orange-500 mb-2"></div>
+                      <p className="text-sm text-center text-gray-600">Video processing...</p>
+                    </div>
+                  ) : video.status === "completed" && video.url ? (
+                    <video
+                      src={video.url}
+                      controls
+                      className="w-full h-full object-cover"
+                      key={`video-${video.id}`} // Force re-render when URL changes
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <p className="text-sm text-center text-gray-600">Unknown status: {video.status}</p>
+                    </div>
+                  )}
                 </div>
-              ) : video.status === "pending" ? (
-                <div className="w-full h-full flex flex-col items-center justify-center p-4">
-                  <div className="animate-pulse rounded-full h-12 w-12 bg-orange-500 mb-2"></div>
-                  <p className="text-sm text-center text-gray-600">Video processing...</p>
-                </div>
-              ) : video.status === "completed" && video.url ? (
-                <video
-                  src={video.url}
-                  controls
-                  className="w-full h-full object-cover"
-                  key={`video-${video.id}`} // Force re-render when URL changes
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center">
-                  <p className="text-sm text-center text-gray-600">Unknown status: {video.status}</p>
-                </div>
-              )}
-            </div>
-          ))}
+              ))}
 
-          {/* Existing videos */}
-          {demovideos.map(({ id, url }) => (
-            <div key={id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation()
-                  openTikTokModal(id)
-                }}
-                className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 48 48"
-                  fill="currentColor"
-                  className="h-4 w-4 text-white"
-                >
-                  <path d="M36.4 13.3c-3 0-5.7-1.4-7.5-3.6v14.6c0 6.5-5.2 11.8-11.7 11.8S5.5 30.8 5.5 24.3c0-6.5 5.2-11.8 11.7-11.8 1.5 0 2.9.3 4.2.8v5.1a7.3 7.3 0 0 0-4.2-1.3c-4 0-7.2 3.3-7.2 7.2 0 4 3.2 7.2 7.2 7.2 4 0 7.2-3.3 7.2-7.2V5h5.3c.5 4.6 4.2 8.2 8.8 8.6v5.7z" />
-                </svg>
-              </button>
-              <video src={url} controls className="w-full h-full object-cover" />
-            </div>
-          ))}
+              {/* Existing videos */}
+              {demovideos.map(({ id, url }) => (
+                <div key={id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      openTikTokModal(id)
+                    }}
+                    className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 48 48"
+                      fill="currentColor"
+                      className="h-4 w-4 text-white"
+                    >
+                      <path d="M36.4 13.3c-3 0-5.7-1.4-7.5-3.6v14.6c0 6.5-5.2 11.8-11.7 11.8S5.5 30.8 5.5 24.3c0-6.5 5.2-11.8 11.7-11.8 1.5 0 2.9.3 4.2.8v5.1a7.3 7.3 0 0 0-4.2-1.3c-4 0-7.2 3.3-7.2 7.2 0 4 3.2 7.2 7.2 7.2 4 0 7.2-3.3 7.2-7.2V5h5.3c.5 4.6 4.2 8.2 8.8 8.6v5.7z" />
+                    </svg>
+                  </button>
+                  <video src={url} controls className="w-full h-full object-cover" />
+                </div>
+              ))}
+            </>
+          )}
         </div>
       </div>
 
