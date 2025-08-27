@@ -103,6 +103,110 @@ const convertTo24HourFormat = (timeStr: string): string => {
   return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`
 }
 
+// Add TikTok rate limiting constants
+const TIKTOK_MIN_INTERVAL_HOURS = 2 // Minimum 2 hours between uploads
+const TIKTOK_MAX_UPLOADS_PER_DAY = 6 // Maximum 6 uploads per day
+
+// Helper function to add hours to a time string
+const addHoursToTime = (timeStr: string, hours: number): string => {
+  if (!timeStr) return ""
+  const [hoursStr, minutesStr] = timeStr.split(":")
+  const currentHours = parseInt(hoursStr, 10)
+  const minutes = parseInt(minutesStr, 10)
+  
+  let newHours = currentHours + hours
+  while (newHours >= 24) {
+    newHours -= 24
+  }
+  
+  return `${newHours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`
+}
+
+// Helper function to calculate time difference in hours
+const getTimeDifferenceInHours = (time1: string, time2: string): number => {
+  if (!time1 || !time2) return 0
+  
+  const [hours1, minutes1] = time1.split(":").map(Number)
+  const [hours2, minutes2] = time2.split(":").map(Number)
+  
+  let diffHours = hours2 - hours1
+  let diffMinutes = minutes2 - minutes1
+  
+  if (diffMinutes < 0) {
+    diffHours -= 1
+    diffMinutes += 60
+  }
+  
+  if (diffHours < 0) {
+    diffHours += 24
+  }
+  
+  return diffHours + diffMinutes / 60
+}
+
+// Helper function to automatically calculate upload times with 2-hour intervals
+const calculateUploadTimes = (firstTime: string, count: number): string[] => {
+  if (!firstTime || count <= 0) return []
+  
+  const times: string[] = []
+  for (let i = 0; i < count; i++) {
+    const calculatedTime = addHoursToTime(firstTime, i * TIKTOK_MIN_INTERVAL_HOURS)
+    times.push(calculatedTime)
+  }
+  
+  return times
+}
+
+// Helper function to validate and adjust upload times based on TikTok rate limits
+const validateAndAdjustUploadTimes = (times: string[], uploadsPerDay: number): string[] => {
+  if (uploadsPerDay <= 1) {
+    return times // No restrictions for 1 upload per day
+  }
+  
+  if (uploadsPerDay > TIKTOK_MAX_UPLOADS_PER_DAY) {
+    // Limit to maximum allowed uploads
+    return times.slice(0, TIKTOK_MAX_UPLOADS_PER_DAY)
+  }
+  
+  const validTimes = times.filter(time => time && time.match(/^\d{2}:\d{2}$/))
+  
+  if (validTimes.length === 0) {
+    // If no valid times, generate default times with 2-hour intervals starting at 9 AM
+    return calculateUploadTimes("09:00", uploadsPerDay)
+  }
+  
+  // If first time is set, calculate other times automatically
+  if (validTimes.length === 1) {
+    return calculateUploadTimes(validTimes[0], uploadsPerDay)
+  }
+  
+  // Check if times meet minimum interval requirements
+  const sortedTimes = [...validTimes].sort()
+  let needsAdjustment = false
+  
+  for (let i = 1; i < sortedTimes.length; i++) {
+    const interval = getTimeDifferenceInHours(sortedTimes[i - 1], sortedTimes[i])
+    if (interval < TIKTOK_MIN_INTERVAL_HOURS) {
+      needsAdjustment = true
+      break
+    }
+  }
+  
+  if (needsAdjustment) {
+    // Adjust times to maintain minimum intervals starting from the first valid time
+    const adjustedTimes: string[] = []
+    let baseTime = sortedTimes[0] || "09:00"
+    
+    for (let i = 0; i < uploadsPerDay; i++) {
+      adjustedTimes.push(addHoursToTime(baseTime, i * TIKTOK_MIN_INTERVAL_HOURS))
+    }
+    
+    return adjustedTimes
+  }
+  
+  return validTimes
+}
+
 export default function CampaignPage() {
   const initializedRef = useRef(false)
   const justInitializedRef = useRef(false)
@@ -126,6 +230,7 @@ export default function CampaignPage() {
   const [uploadsPerDay, setUploadsPerDay] = useState<string>("2")
   const [uploadTimes, setUploadTimes] = useState<string[]>([""])
   const [timezone, setTimezone] = useState<string>(Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const [scheduleValidationWarning, setScheduleValidationWarning] = useState<string>("")
 
   // Add state for delete confirmation modal
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState<boolean>(false)
@@ -382,7 +487,10 @@ export default function CampaignPage() {
       for (let i = 0; i < newCount; i++) {
         newTimesArray[i] = currentTimes[i] || ""
       }
-      return newTimesArray
+      
+      // Apply TikTok rate limiting logic
+      const validatedTimes = validateAndAdjustUploadTimes(newTimesArray, newCount)
+      return validatedTimes
     })
   }, [uploadsPerDay, isEditModalOpen])
 
@@ -477,7 +585,23 @@ export default function CampaignPage() {
   const handleSaveSchedule = async () => {
     try {
       const jwtToken = localStorage.getItem("jwtToken") || ""
-      const validUploadTimes = uploadTimes.filter((time) => time && time.match(/^\d{2}:\d{2}$/))
+      const uploadsCount = Number.parseInt(uploadsPerDay, 10) || 1
+      
+      // Apply TikTok rate limiting validation before saving
+      const validatedUploadTimes = validateAndAdjustUploadTimes(uploadTimes, uploadsCount)
+      const validUploadTimes = validatedUploadTimes.filter((time) => time && time.match(/^\d{2}:\d{2}$/))
+
+      // Check if validation changed the times (indicating rate limit violations)
+      const timesChanged = JSON.stringify(validUploadTimes) !== JSON.stringify(uploadTimes.filter((time) => time && time.match(/^\d{2}:\d{2}$/)))
+      
+      if (timesChanged && uploadsCount > 1) {
+        // Update the UI to show the adjusted times
+        setUploadTimes(validatedUploadTimes)
+        setScheduleValidationWarning("Times have been adjusted to comply with TikTok's rate limiting (minimum 2-hour intervals).")
+        return // Don't save yet, let user see the adjusted times
+      } else {
+        setScheduleValidationWarning("")
+      }
 
       const res = await fetch(`${baseUrl}/update-campaign/${campaign.id}/`, {
         method: "PATCH",
@@ -496,6 +620,7 @@ export default function CampaignPage() {
       setScheduledTimes(responseData.next_video_interval || [])
       setUploadTimes(responseData.next_video_interval || [])
       setIsEditModalOpen(false)
+      setScheduleValidationWarning("")
     } catch (err) {
       console.error("Error updating schedule:", err)
     }
@@ -1990,6 +2115,8 @@ export default function CampaignPage() {
           </DialogHeader>
           <div className="space-y-6 py-4">
             <p className="text-sm text-gray-500">Set how often you want the automation to run.</p>
+            
+
 
             <div className="space-y-2">
               <Label htmlFor="uploads-per-day">Uploads (per day)</Label>
@@ -1997,6 +2124,7 @@ export default function CampaignPage() {
                 value={uploadsPerDay}
                 onValueChange={(value) => {
                   setUploadsPerDay(value)
+                  setScheduleValidationWarning("")
                 }}
               >
                 <SelectTrigger id="uploads-per-day">
@@ -2024,7 +2152,15 @@ export default function CampaignPage() {
                         onChange={(e) => {
                           const newTimes = [...uploadTimes]
                           newTimes[index] = e.target.value
-                          setUploadTimes(newTimes)
+                          
+                          // Apply TikTok rate limiting when user changes a time
+                          const uploadsCount = Number.parseInt(uploadsPerDay, 10) || 1
+                          if (uploadsCount > 1) {
+                            const validatedTimes = validateAndAdjustUploadTimes(newTimes, uploadsCount)
+                            setUploadTimes(validatedTimes)
+                          } else {
+                            setUploadTimes(newTimes)
+                          }
                         }}
                         className="w-full p-2 border rounded-md appearance-none dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                         step="300"
@@ -2037,8 +2173,26 @@ export default function CampaignPage() {
 
             <div className="text-sm text-gray-500">Your current timezone: {timezone}</div>
 
+            {/* Validation Warning */}
+            {scheduleValidationWarning && (
+              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+                <div className="flex items-start gap-2">
+                  <svg className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                  </svg>
+                  <div className="text-sm text-yellow-800">
+                    <p className="font-medium">Schedule Adjusted</p>
+                    <p>{scheduleValidationWarning}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="flex justify-end gap-3 mt-6">
-              <Button variant="outline" onClick={() => setIsEditModalOpen(false)}>
+              <Button variant="outline" onClick={() => {
+                setIsEditModalOpen(false)
+                setScheduleValidationWarning("")
+              }}>
                 Cancel
               </Button>
               <Button onClick={handleSaveSchedule}>Update</Button>

@@ -112,7 +112,13 @@ export default function ProductDemosPage() {
           if (result.access_token) {
             setTiktokToken(result.access_token)
             localStorage.setItem("tiktok_access_token", result.access_token)
-            fetchTikTokUserInfo(result.access_token)
+            
+            // Store refresh token if available
+            if (result.refresh_token) {
+              localStorage.setItem("tiktok_refresh_token", result.refresh_token)
+            }
+            
+            fetchTikTokUserInfo(result.access_token, result.refresh_token || "")
           }
         } catch (error) {
           console.error("Error fetching access token:", error)
@@ -123,14 +129,15 @@ export default function ProductDemosPage() {
     } else {
       // Check if we have a stored token
       const storedToken = localStorage.getItem("tiktok_access_token")
+      const storedRefreshToken = localStorage.getItem("tiktok_refresh_token") || ""
       if (storedToken) {
         setTiktokToken(storedToken)
-        fetchTikTokUserInfo(storedToken)
+        fetchTikTokUserInfo(storedToken, storedRefreshToken)
       }
     }
   }, [])
 
-  const fetchTikTokUserInfo = async (accessToken: string) => {
+  const fetchTikTokUserInfo = async (accessToken: string, refreshToken: string = "") => {
     try {
       const response = await fetch(
         "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,avatar_url,display_name",
@@ -176,7 +183,7 @@ export default function ProductDemosPage() {
             body: JSON.stringify({
               email: user?.user?.email,
               access_token: accessToken,
-              refresh_token: "", // Add refresh token if available from TikTok response
+              refresh_token: refreshToken, // Use the actual refresh token from TikTok response
               avatar_url: data.data.user.avatar_url || "",
               username: data.data.user.display_name || data.data.user.username || "",
             }),
