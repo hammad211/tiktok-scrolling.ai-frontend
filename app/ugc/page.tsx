@@ -202,6 +202,9 @@ export default function UGCAdCreator() {
   const [isLoadingUploads, setIsLoadingUploads] = useState(true)
   const [isLoadingVideos, setIsLoadingVideos] = useState(true)
 
+  // Loader
+  const [isAudioLoader, setIsAudioLoader] = useState(false)
+  
   const selectedItem =
     selectedAvatar >= 0 && avatars[selectedAvatar]
       ? avatars[selectedAvatar]
@@ -1044,6 +1047,7 @@ export default function UGCAdCreator() {
   const playAudio = (soundId: string, audioUrl: string) => {
     try {
       // Stop any currently playing audio
+      setIsAudioLoader(true)
       if (currentlyPlaying && currentlyPlaying !== soundId) {
         const currentAudio = audioElements[currentlyPlaying]
         if (currentAudio) {
@@ -1069,11 +1073,13 @@ export default function UGCAdCreator() {
       if (currentlyPlaying === soundId) {
         // Pause if currently playing
         audio.pause()
+        setIsAudioLoader(false)
         setCurrentlyPlaying(null)
       } else {
         // Play the audio
         audio.play().then(() => {
           setCurrentlyPlaying(soundId)
+          setIsAudioLoader(false)
         }).catch(error => {
           console.error("Error playing audio:", error)
           showNotification('Error', 'Failed to play audio', 'error')
@@ -2443,8 +2449,14 @@ export default function UGCAdCreator() {
                             <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all duration-200 flex items-center justify-center z-30">
                               <div className={`transition-opacity duration-200 ${
                                 'opacity-0 group-hover:opacity-100'
-                              }`}>
-                                <button
+                                }`}>
+                                {isAudioLoader ? (
+                                  <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
+                                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-black"></div>
+                                </div>
+                                ) :
+                                (
+                                    <button
                                   onClick={(e) => {
                                     e.stopPropagation()
                                     playAudio(`server-${audioFile.id}`, audioFile.audio_file)
@@ -2472,8 +2484,14 @@ export default function UGCAdCreator() {
                                     </svg>
                                   )}
                                 </button>
+                                )}
                               </div>
                             </div>
+                            {isAudioLoader ? (
+                            <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
+                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-black"></div>
+                          </div>
+                            ) : (
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
                               viewBox="0 0 24 24"
@@ -2488,6 +2506,7 @@ export default function UGCAdCreator() {
                               <circle cx="6" cy="18" r="3" />
                               <circle cx="18" cy="16" r="3" />
                             </svg>
+                            )}
                             {currentlyPlaying === `server-${audioFile.id}` && (
                               <div className="absolute inset-0 bg-black bg-opacity-30 flex items-center justify-center z-20">
                                 <div className="flex items-center gap-1">
