@@ -203,7 +203,7 @@ export default function UGCAdCreator() {
   const [isLoadingVideos, setIsLoadingVideos] = useState(true)
 
   // Loader
-  const [isAudioLoader, setIsAudioLoader] = useState(false)
+  const [isAudioLoader, setIsAudioLoader] = useState<string | "">("")
   
   const selectedItem =
     selectedAvatar >= 0 && avatars[selectedAvatar]
@@ -1047,7 +1047,7 @@ export default function UGCAdCreator() {
   const playAudio = (soundId: string, audioUrl: string) => {
     try {
       // Stop any currently playing audio
-      setIsAudioLoader(true)
+      setIsAudioLoader(soundId)
       if (currentlyPlaying && currentlyPlaying !== soundId) {
         const currentAudio = audioElements[currentlyPlaying]
         if (currentAudio) {
@@ -1073,13 +1073,13 @@ export default function UGCAdCreator() {
       if (currentlyPlaying === soundId) {
         // Pause if currently playing
         audio.pause()
-        setIsAudioLoader(false)
+        setIsAudioLoader("")
         setCurrentlyPlaying(null)
       } else {
         // Play the audio
         audio.play().then(() => {
           setCurrentlyPlaying(soundId)
-          setIsAudioLoader(false)
+          setIsAudioLoader("")
         }).catch(error => {
           console.error("Error playing audio:", error)
           showNotification('Error', 'Failed to play audio', 'error')
@@ -2450,7 +2450,7 @@ export default function UGCAdCreator() {
                               <div className={`transition-opacity duration-200 ${
                                 'opacity-0 group-hover:opacity-100'
                                 }`}>
-                                {isAudioLoader ? (
+                                {isAudioLoader === `server-${audioFile.id}` ? (
                                   <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
                                   <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-black"></div>
                                 </div>
@@ -2487,7 +2487,7 @@ export default function UGCAdCreator() {
                                 )}
                               </div>
                             </div>
-                            {isAudioLoader ? (
+                            {isAudioLoader === `server-${audioFile.id}` ? (
                             <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
                             <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-black"></div>
                           </div>
