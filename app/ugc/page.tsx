@@ -1848,24 +1848,7 @@ export default function UGCAdCreator() {
               {generatingVideos.map((video) => (
                 <div key={video.id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
                   {/* Video status: {video.status} */}
-                  {video.status === "completed" && (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        openTikTokModal(video.id)
-                      }}
-                      className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 48 48"
-                        fill="currentColor"
-                        className="h-4 w-4 text-white"
-                      >
-                        <path d="M36.4 13.3c-3 0-5.7-1.4-7.5-3.6v14.6c0 6.5-5.2 11.8-11.7 11.8S5.5 30.8 5.5 24.3c0-6.5 5.2-11.8 11.7-11.8 1.5 0 2.9.3 4.2.8v5.1a7.3 7.3 0 0 0-4.2-1.3c-4 0-7.2 3.3-7.2 7.2 0 4 3.2 7.2 7.2 7.2 4 0 7.2-3.3 7.2-7.2V5h5.3c.5 4.6 4.2 8.2 8.8 8.6v5.7z" />
-                      </svg>
-                    </button>
-                  )}
+
                   {video.status === "generating" ? (
                     <div className="w-full h-full flex flex-col items-center justify-center p-4">
                       <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mb-2"></div>
@@ -1888,6 +1871,26 @@ export default function UGCAdCreator() {
                       <p className="text-sm text-center text-gray-600">Unknown status: {video.status}</p>
                     </div>
                   )}
+
+                  {video.status === "completed" && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        openTikTokModal(video.id)
+                      }}
+                      className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 48 48"
+                        fill="currentColor"
+                        className="h-4 w-4 text-white"
+                      >
+                        <path d="M36.4 13.3c-3 0-5.7-1.4-7.5-3.6v14.6c0 6.5-5.2 11.8-11.7 11.8S5.5 30.8 5.5 24.3c0-6.5 5.2-11.8 11.7-11.8 1.5 0 2.9.3 4.2.8v5.1a7.3 7.3 0 0 0-4.2-1.3c-4 0-7.2 3.3-7.2 7.2 0 4 3.2 7.2 7.2 7.2 4 0 7.2-3.3 7.2-7.2V5h5.3c.5 4.6 4.2 8.2 8.8 8.6v5.7z" />
+                      </svg>
+                    </button>
+                  )}
+                  
                 </div>
               ))}
 
