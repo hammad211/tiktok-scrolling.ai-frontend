@@ -1082,11 +1082,13 @@ export default function UGCAdCreator() {
           setIsAudioLoader("")
         }).catch(error => {
           console.error("Error playing audio:", error)
+          setIsAudioLoader("")
           showNotification('Error', 'Failed to play audio', 'error')
         })
       }
     } catch (error) {
       console.error("Error creating audio element:", error)
+      setIsAudioLoader("")
       showNotification('Error', 'Failed to play audio', 'error')
     }
   }
@@ -2183,34 +2185,40 @@ export default function UGCAdCreator() {
                         <div className={`transition-opacity duration-200 ${
                           'opacity-0 group-hover:opacity-100'
                         }`}>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              playAudio(`tiktok-${sound.id}`, sound.audio_file)
-                            }}
-                            className="p-2 bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 transition-all duration-200"
-                          >
-                            {currentlyPlaying === `tiktok-${sound.id}` ? (
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                viewBox="0 0 24 24"
-                                fill="currentColor"
-                                className="h-6 w-6 text-white"
-                              >
-                                <rect x="6" y="4" width="4" height="16" />
-                                <rect x="14" y="4" width="4" height="16" />
-                              </svg>
-                            ) : (
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                viewBox="0 0 24 24"
-                                fill="currentColor"
-                                className="h-6 w-6 text-white"
-                              >
-                                <path d="M8 5v14l11-7z" />
-                              </svg>
-                            )}
-                          </button>
+                          {isAudioLoader === `tiktok-${sound.id}` ? (
+                            <div className="p-2 bg-black bg-opacity-50 rounded-full">
+                              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                playAudio(`tiktok-${sound.id}`, sound.audio_file)
+                              }}
+                              className="p-2 bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 transition-all duration-200"
+                            >
+                              {currentlyPlaying === `tiktok-${sound.id}` ? (
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  viewBox="0 0 24 24"
+                                  fill="currentColor"
+                                  className="h-6 w-6 text-white"
+                                >
+                                  <rect x="6" y="4" width="4" height="16" />
+                                  <rect x="14" y="4" width="4" height="16" />
+                                </svg>
+                              ) : (
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  viewBox="0 0 24 24"
+                                  fill="currentColor"
+                                  className="h-6 w-6 text-white"
+                                >
+                                  <path d="M8 5v14l11-7z" />
+                                </svg>
+                              )}
+                            </button>
+                          )}
                         </div>
                       </div>
                         {sound.image ? (
