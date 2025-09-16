@@ -1845,7 +1845,17 @@ export default function UGCAdCreator() {
           ) : (
             <>
               {/* Videos being generated */}
-              {generatingVideos.map((video) => (
+              {generatingVideos
+                .sort((a, b) => {
+                  // Sort by creation time (most recent first)
+                  // Extract timestamp from tempId format: temp-{timestamp}
+                  const getTimestamp = (id: string) => {
+                    const match = id.match(/temp-(\d+)/)
+                    return match ? parseInt(match[1]) : 0
+                  }
+                  return getTimestamp(b.id) - getTimestamp(a.id)
+                })
+                .map((video) => (
                 <div key={video.id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
                   {/* Video status: {video.status} */}
 
