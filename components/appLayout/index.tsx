@@ -4,6 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, FC } from "react";
 import Sidebar from "../shared/sidebar";
 import { authManager } from "@/lib/auth";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 
 const AppLayout: FC<{ children: React.ReactNode }> = ({ children }) => {
   const pathName = usePathname();
@@ -65,7 +67,24 @@ const AppLayout: FC<{ children: React.ReactNode }> = ({ children }) => {
     return null;
   }
 
-  if (pathName === "/") return children;
+  if (pathName === "/") return (
+    <>
+      {children}
+      <ToastContainer
+        position="top-right"
+        autoClose={5000}
+        hideProgressBar={false}
+        newestOnTop={false}
+        closeOnClick
+        rtl={false}
+        pauseOnFocusLoss
+        draggable
+        pauseOnHover
+        theme="light"
+        className="toast-container"
+      />
+    </>
+  );
 
   return (
     <>
@@ -76,6 +95,19 @@ const AppLayout: FC<{ children: React.ReactNode }> = ({ children }) => {
       >
         {children}
       </div>
+      <ToastContainer
+        position="top-right"
+        autoClose={5000}
+        hideProgressBar={false}
+        newestOnTop={false}
+        closeOnClick
+        rtl={false}
+        pauseOnFocusLoss
+        draggable
+        pauseOnHover
+        theme="light"
+        className="toast-container"
+      />
     </>
   );
 };

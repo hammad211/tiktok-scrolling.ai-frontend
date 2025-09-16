@@ -744,7 +744,6 @@ export default function UGCAdCreator() {
   // This does NOT change the user's default account preference
   const postVideo = async (videoId: string) => {
     try {
-      console.log("hii here")
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
       const user = JSON.parse(localStorage.getItem("user") || "{}")
       
@@ -765,7 +764,14 @@ export default function UGCAdCreator() {
         }),
       })
       
-      const data = await res.json()
+      let data;
+      try {
+        data = await res.json();
+      } catch (jsonError) {
+        console.error("Failed to parse JSON response:", jsonError);
+        showNotification('Error', 'Server returned invalid response. Please try again.', 'error');
+        return;
+      }
       
       if (res.status === 429) {
         // Show rate limit notification
@@ -773,14 +779,41 @@ export default function UGCAdCreator() {
         return;
       }
       
-      if (!res.ok) {
-        // Show generic error
-        showNotification('Error', data.error || 'Failed to post video', 'error');
+      if (res.status === 403) {
+        // Handle TikTok API restrictions (spam risk, etc.)
+        let errorMessage = data.error || 'TikTok publishing is currently blocked. Please try again later or use the mobile app.';
+        
+        // Try to parse detailed error information if available
+        if (data.details) {
+          try {
+            const details = JSON.parse(data.details);
+            if (details.error && details.error.message) {
+              errorMessage = details.error.message;
+            }
+          } catch (e) {
+            // If parsing fails, use the original error message
+            console.log('Could not parse error details:', e);
+          }
+        }
+        
+        showNotification('Publishing Blocked', errorMessage, 'warning');
         return;
       }
       
-      // Success
-      showNotification('Success', 'Video posted successfully!', 'success');
+      if (res.status === 500) {
+        // Handle server errors
+        showNotification('Server Error', data.error || 'Internal server error occurred. Please try again later.', 'error');
+        return;
+      }
+      
+      if (!res.ok) {
+        // Show generic error for other status codes
+        showNotification('Error', data.error || `Request failed with status ${res.status}`, 'error');
+        return;
+      }
+      
+      // Success - use the actual message from API response
+      showNotification('Success', data.message || 'Video posted successfully!', 'success');
       console.log("UGC video posted successfully:", data.message)
 
       //getData("get-all-demos-by-id", "videos")
