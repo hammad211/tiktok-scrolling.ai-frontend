@@ -553,16 +553,39 @@ export default function ProductDemosPage() {
         },
         body: JSON.stringify({
           email: userEmail,
-          account_id: accountId,
+          account_id: parseInt(accountId),
         }),
       })
 
       if (response.ok) {
+        const data = await response.json()
+        console.log("Account disconnected successfully:", data.message)
+        console.log("Remaining accounts:", data.remaining_accounts)
+        
         // Refresh the accounts list
         fetchConnectedAccounts()
       } else {
         const errorData = await response.json()
-        console.error("Failed to disconnect account:", errorData)
+        
+        // Handle specific error cases
+        if (response.status === 404) {
+          if (errorData.error === "Email and account_id are required") {
+            console.error("Missing required parameters:", errorData.error)
+          } else if (errorData.error === "TikTok account not found or doesn't belong to this user") {
+            console.error("Account not found or unauthorized:", errorData.error)
+          } else {
+            console.error("Not found:", errorData.error)
+          }
+        } else if (response.status === 405) {
+          console.error("Method not allowed:", errorData.error)
+        } else if (response.status === 500) {
+          console.error("Internal server error:", errorData.error)
+          if (errorData.details) {
+            console.error("Error details:", errorData.details)
+          }
+        } else {
+          console.error("Failed to disconnect account:", errorData)
+        }
       }
     } catch (error) {
       console.error("Error disconnecting account:", error)
