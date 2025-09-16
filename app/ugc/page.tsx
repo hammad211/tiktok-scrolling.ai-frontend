@@ -1768,32 +1768,36 @@ export default function UGCAdCreator() {
                           return updated
                         })
 
+                        const requestBody = {
+                          email: user?.user?.email,
+                          hook: hookText,
+                          alignment: selected,
+                          avatar_url:
+                            selectedAvatar >= 0 && avatars[selectedAvatar]
+                              ? avatars[selectedAvatar].url
+                              : selectedUgc >= 0 && ugc[selectedUgc]
+                                ? ugc[selectedUgc].url
+                                : selectedUploaded >= 0 && avatarsuploads[selectedUploaded]
+                                  ? avatarsuploads[selectedUploaded].url
+                                  : "",
+                          demo_url: demos[selectedDemo - 1]?.url || "",
+                          ...(selectedSound && selectedSound.startsWith('tiktok-') && {
+                            sound_id: parseInt(selectedSound.replace('tiktok-', ''))
+                          }),
+                          ...(selectedSound && selectedSound.startsWith('server-') && {
+                            user_audio_id: parseInt(selectedSound.replace('server-', ''))
+                          })
+                        }
+                        
+                        
+
                         const res = await fetch(`${baseUrl}/create-ugc-video/`, {
                           method: "POST",
                           headers: {
                             "Content-Type": "application/json",
                             Authorization: `Bearer ${jwtToken}`,
                           },
-                          body: JSON.stringify({
-                            email: user?.user?.email,
-                            hook: hookText,
-                            alignment: selected,
-                            avatar_url:
-                              selectedAvatar >= 0 && avatars[selectedAvatar]
-                                ? avatars[selectedAvatar].url
-                                : selectedUgc >= 0 && ugc[selectedUgc]
-                                  ? ugc[selectedUgc].url
-                                  : selectedUploaded >= 0 && avatarsuploads[selectedUploaded]
-                                    ? avatarsuploads[selectedUploaded].url
-                                    : "",
-                            demo_url: demos[selectedDemo - 1]?.url || "",
-                            ...(selectedSound && selectedSound.startsWith('tiktok-') && {
-                              sound_id: parseInt(selectedSound.replace('tiktok-', ''))
-                            }),
-                            ...(selectedSound && selectedSound.startsWith('server-') && {
-                              user_audio_id: parseInt(selectedSound.replace('server-', ''))
-                            })
-                          }),
+                          body: JSON.stringify(requestBody),
                         })
 
                         if (res.status === 429) {
@@ -2147,7 +2151,14 @@ export default function UGCAdCreator() {
             {/* Tabs */}
             <div className="flex space-x-1 mb-6">
               <button
-                onClick={() => setSoundModalTab("templates")}
+                onClick={() => {
+                  setSoundModalTab("templates")
+                  // Clear any uploaded sound selection when switching to templates
+                  if (selectedSound && selectedSound.startsWith('server-')) {
+                    setSelectedSound(null)
+                    setSelectedSoundName("")
+                  }
+                }}
                 className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
                   soundModalTab === "templates"
                     ? "bg-gray-100 text-gray-900"
@@ -2157,7 +2168,14 @@ export default function UGCAdCreator() {
                 Templates
               </button>
               <button
-                onClick={() => setSoundModalTab("uploaded")}
+                onClick={() => {
+                  setSoundModalTab("uploaded")
+                  // Clear any template sound selection when switching to uploaded
+                  if (selectedSound && selectedSound.startsWith('tiktok-')) {
+                    setSelectedSound(null)
+                    setSelectedSoundName("")
+                  }
+                }}
                 className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
                   soundModalTab === "uploaded"
                     ? "bg-gray-100 text-gray-900"
