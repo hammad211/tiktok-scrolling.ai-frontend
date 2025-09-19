@@ -69,6 +69,132 @@ export default function ProductDemosPage() {
     setUser(JSON.parse(localStorage.getItem("user") || "{}"))
   }, [])
 
+  // Helper function to check if a token is expired
+  const isTokenExpired = (username: string): boolean => {
+    try {
+      const storedExpiry = localStorage.getItem(`tiktok_token_expiry_${username}`)
+      if (!storedExpiry) {
+        return true // If no expiry stored, consider it expired
+      }
+      
+      const expiryTime = new Date(storedExpiry)
+      const currentTime = new Date()
+      
+      // Add a 5-minute buffer to refresh tokens before they actually expire
+      const bufferTime = 5 * 60 * 1000 // 5 minutes in milliseconds
+      const timeUntilExpiry = expiryTime.getTime() - currentTime.getTime()
+      
+      return timeUntilExpiry <= bufferTime
+    } catch (error) {
+      console.error(`Error checking token expiry for ${username}:`, error)
+      return true // If there's an error, consider it expired
+    }
+  }
+
+  // Helper function to store token expiry time
+  const storeTokenExpiry = (username: string, expiresAt: string) => {
+    try {
+      localStorage.setItem(`tiktok_token_expiry_${username}`, expiresAt)
+      console.log(`Stored token expiry for ${username}: ${expiresAt}`)
+    } catch (error) {
+      console.error(`Error storing token expiry for ${username}:`, error)
+    }
+  }
+
+  // Function to refresh TikTok tokens for all connected accounts using backend API
+  const refreshAllConnectedAccountTokens = async () => {
+    try {
+      // Get user email with fallback
+      let userEmail = user?.user?.email
+      if (!userEmail) {
+        const userRaw = localStorage.getItem("user")
+        const tokenUser = userRaw ? JSON.parse(userRaw) : {}
+        userEmail = tokenUser?.user?.email
+      }
+      
+      if (!userEmail) {
+        console.error("No user email found for token refresh")
+        return
+      }
+
+      // First, get all connected accounts
+      const accountsResponse = await fetch(`${baseUrl}/get-all-accounts/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          email: userEmail,
+        }),
+      })
+
+      if (accountsResponse.ok) {
+        const accountsData = await accountsResponse.json()
+        const accounts = Array.isArray(accountsData.accounts) ? accountsData.accounts : []
+        
+        console.log(`Found ${accounts.length} connected accounts to check for token refresh`)
+        
+        let refreshCount = 0
+        
+        // Check and refresh tokens only for expired accounts
+        for (const account of accounts) {
+          try {
+            const username = account.username || account.display_name || `account_${account.id}`
+            
+            // Check if token is expired before making API call
+            if (isTokenExpired(username)) {
+              console.log(`Token expired for account ${username} (ID: ${account.id}), refreshing...`)
+              
+              const refreshResponse = await fetch(`${baseUrl}/refresh-tiktok-token/`, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${jwtToken}`,
+                },
+                body: JSON.stringify({
+                  email: userEmail,
+                  account_id: account.id,
+                }),
+              })
+
+              if (refreshResponse.ok) {
+                const refreshData = await refreshResponse.json()
+                console.log(`Successfully refreshed token for account ${username}:`, refreshData)
+                
+                // Store the new expiry time
+                if (refreshData.expires_at) {
+                  storeTokenExpiry(username, refreshData.expires_at)
+                }
+                
+                refreshCount++
+              } else {
+                const errorData = await refreshResponse.json()
+                console.error(`Failed to refresh token for account ${username}:`, errorData)
+              }
+            } else {
+              console.log(`Token still valid for account ${username} (ID: ${account.id}), skipping refresh`)
+            }
+          } catch (error) {
+            console.error(`Error checking/refreshing token for account ${account.id}:`, error)
+          }
+        }
+        
+        console.log(`Token refresh completed. Refreshed ${refreshCount} out of ${accounts.length} accounts`)
+        
+        // After refreshing expired tokens, fetch the updated connected accounts
+        if (refreshCount > 0) {
+          fetchConnectedAccounts()
+        }
+      } else {
+        console.error("Failed to fetch connected accounts for token refresh")
+      }
+    } catch (error) {
+      console.error("Error refreshing connected account tokens:", error)
+    }
+  }
+
+
   // Fetch products when component mounts
   useEffect(() => {
     if (jwtToken && user?.user?.email) {
@@ -137,6 +263,7 @@ export default function ProductDemosPage() {
     }
   }, [])
 
+
   const fetchTikTokUserInfo = async (accessToken: string, refreshToken: string = "") => {
     try {
       const response = await fetch(
@@ -190,7 +317,14 @@ export default function ProductDemosPage() {
           })
 
           if (addAccountResponse.ok) {
-            console.log("Account details stored successfully on backend")
+            const addAccountData = await addAccountResponse.json()
+            console.log("Account details stored successfully on backend:", addAccountData)
+            
+            // Store expiry time if provided in the response
+            if (addAccountData.expires_at && addAccountData.username) {
+              storeTokenExpiry(addAccountData.username, addAccountData.expires_at)
+            }
+            
             // Refresh the connected accounts list
             fetchConnectedAccounts()
           } else {
@@ -415,6 +549,9 @@ export default function ProductDemosPage() {
       getData("get-all-demos-by-id", "demos")
     } else if (activeSection === "uploaded-videos") {
       getData("get-all-uploaded-videos-by-id", "uploaded-videos")
+    } else if (activeSection === "connected-accounts") {
+      // Refresh tokens for all connected accounts when user navigates to connected accounts
+      refreshAllConnectedAccountTokens()
     }
   }, [activeSection])
 
@@ -636,6 +773,38 @@ export default function ProductDemosPage() {
       if (response.ok) {
         const data = await response.json()
         setConnectedAccounts(Array.isArray(data.accounts) ? data.accounts : [])
+        
+        // If we have connected accounts, check if we need to refresh tokens for any of them
+        if (Array.isArray(data.accounts) && data.accounts.length > 0) {
+          // Check if we have a stored TikTok account and refresh if needed
+          const storedTikTokAccount = localStorage.getItem("tiktok_account")
+          if (storedTikTokAccount) {
+            const storedRefreshToken = localStorage.getItem("tiktok_refresh_token")
+            if (storedRefreshToken) {
+              // Check if the stored account matches any connected account
+              const tiktokAccountData = JSON.parse(storedTikTokAccount)
+              const matchingAccount = data.accounts.find((account: any) => 
+                account.username === tiktokAccountData.username || 
+                account.username === tiktokAccountData.name
+              )
+              
+              if (matchingAccount) {
+                // Update the TikTok account state with the connected account data
+                setTiktokAccount({
+                  name: matchingAccount.username,
+                  avatar_url: matchingAccount.avatar_url || "",
+                })
+              }
+            }
+          }
+          
+          // Store expiry times for all accounts if they have them
+          data.accounts.forEach((account: any) => {
+            if (account.expires_at && account.username) {
+              storeTokenExpiry(account.username, account.expires_at)
+            }
+          })
+        }
       } else {
         const errorData = await response.json()
         console.error("Failed to fetch connected accounts:", errorData)
