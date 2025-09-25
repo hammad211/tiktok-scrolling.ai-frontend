@@ -205,6 +205,9 @@ export default function UGCAdCreator() {
   // Loader
   const [isAudioLoader, setIsAudioLoader] = useState<string | "">("")
   
+  // Switch toggle for tiktok publish video
+  const [publishNow, setPublishNow] = useState(false);
+
   const selectedItem =
     selectedAvatar >= 0 && avatars[selectedAvatar]
       ? avatars[selectedAvatar]
@@ -760,7 +763,8 @@ export default function UGCAdCreator() {
           ugc_video_id: videoId,
           email: user?.user?.email,
           caption: caption,
-          selected_account_id: selectedAccountId // Send the selected account ID to backend
+          selected_account_id: selectedAccountId ,// Send the selected account ID to backend
+          type: publishNow
         }),
       })
       
@@ -808,7 +812,28 @@ export default function UGCAdCreator() {
       
       if (!res.ok) {
         // Show generic error for other status codes
-        showNotification('Error', data.error || `Request failed with status ${res.status}`, 'error');
+        if (data.details) {
+          try {
+            const parsed = JSON.parse(data.details);
+        
+            const errorMessage =
+              parsed?.error?.message ||
+              parsed?.error?.code ||
+              `Request failed with status ${res.status}`;
+        
+            showNotification("Error", errorMessage, "error");
+            return;
+          } catch (e) {
+            // Fallback in case JSON parsing fails
+            showNotification(
+              "Error",
+              data.error || `Request failed with status ${res.status}`,
+              "error"
+            );
+            return;
+          }
+        }
+        showNotification('Error', data.detials || `Request failed with status ${res.status}`, 'error');
         return;
       }
       
@@ -2023,6 +2048,22 @@ export default function UGCAdCreator() {
                     </SelectContent>
                   </Select>
                 </div>
+                <div className="p-2 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="font-medium text-gray-900">Publish Immediately</span>
+            <Switch checked={publishNow} onCheckedChange={setPublishNow} />
+          </div>
+
+          {publishNow ? (
+            <Label className="text-sm font-medium text-gray-600 block">
+              Will publish to TikTok Feed
+            </Label>
+          ) : (
+            <Label className="text-sm font-medium text-gray-600 block">
+              Will send to TikTok as Draft
+            </Label>
+          )}
+        </div>
 
                 {/* Caption */}
                 <div>
