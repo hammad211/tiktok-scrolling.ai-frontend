@@ -655,7 +655,7 @@ export default function ProductDemosPage() {
   }
   const handleConnectTikTok = () => {
     const CLIENT_KEY = CLIENT_KEYY
-    const SCOPE = "video.publish"
+    const SCOPE = "video.publish,video.upload"
     const STATE = "secure_random_state"
 
     const auth_url = `https://www.tiktok.com/v2/auth/authorize/?client_key=${CLIENT_KEY}&scope=${encodeURIComponent(

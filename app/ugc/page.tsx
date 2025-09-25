@@ -801,6 +801,9 @@ export default function UGCAdCreator() {
         }
         
         showNotification('Publishing Blocked', errorMessage, 'warning');
+        if (errorMessage === "spam_risk_too_many_pending_share") {
+          showNotification('Publishing Blocked', 'Limit Reached, Max 5 videos allow,  please share the pending videos first', 'warning');
+        }
         return;
       }
       
@@ -820,8 +823,11 @@ export default function UGCAdCreator() {
               parsed?.error?.message ||
               parsed?.error?.code ||
               `Request failed with status ${res.status}`;
-        
+            console.log("called......")
             showNotification("Error", errorMessage, "error");
+            if (errorMessage === "spam_risk_too_many_pending_share") {
+              showNotification('Publishing Blocked', 'Limit Reached, Max 5 videos allow,  please share the pending videos first', 'warning');
+            }
             return;
           } catch (e) {
             // Fallback in case JSON parsing fails
