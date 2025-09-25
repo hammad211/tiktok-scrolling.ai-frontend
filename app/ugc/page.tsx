@@ -2019,7 +2019,7 @@ export default function UGCAdCreator() {
             </div>
 
             {/* Form Section */}
-            <div className="w-1/2 p-6 overflow-y-auto">
+            <div className="w-1/2 p-6 overflow-y-auto max-h-[90vh]">
               <DialogHeader className="mb-6">
                 <DialogTitle className="text-xl font-semibold text-gray-800">Publish to TikTok</DialogTitle>
               </DialogHeader>
