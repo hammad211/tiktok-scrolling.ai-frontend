@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { Switch } from "@/components/ui/switch"
 
 interface Product {
   id: string
@@ -30,7 +31,7 @@ export default function CreateCampaignPage() {
   const jwtToken = localStorage.getItem("jwtToken")
   const user = localStorage.getItem("user")
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
-  const [step, setStep] = useState<"format" | "products" | "videos" | "demos">("format")
+  const [step, setStep] = useState<"format" | "products" | "videos" | "demos" | "tiktokapitype">("format")
   const [selectedFormat, setSelectedFormat] = useState<"UGC" | "Slideshow">("UGC")
   const [isLoading, setIsLoading] = useState(false)
   const [products, setProducts] = useState<Product[]>([])
@@ -51,7 +52,7 @@ export default function CreateCampaignPage() {
   const [selectedDemos, setSelectedDemos] = useState<string[]>([])
   const [currentPage, setCurrentPage] = useState(1)
   const videosPerPage = 12
-
+  const [publishNow, setPublishNow] = useState(true)
   // Fetch products when moving to the products step
   useEffect(() => {
     if (step === "products" && products.length === 0) {
@@ -197,7 +198,9 @@ export default function CreateCampaignPage() {
       setStep("products")
     } else if (step === "products") {
       setStep("format")
-    } else {
+    }else if (step === "tiktokapitype") {
+      setStep("demos")
+    }else {
       router.back()
     }
   }
@@ -211,7 +214,9 @@ export default function CreateCampaignPage() {
     } else if (step === "videos") {
       setStep("demos")
       fetchDemos()
-    } else {
+    }else if (step === "demos") {
+      setStep("tiktokapitype")
+    }else {
       // Create campaign
       await createCampaign()
     }
@@ -336,7 +341,8 @@ export default function CreateCampaignPage() {
           uploadedVideoIds: uploadedVideoIds,
           ugcVideoIds: ugcVideoIds,
           defaultAvatarIds: defaultAvatarIds,
-          selected_tiktok_account_id: selectedAccountId
+          selected_tiktok_account_id: selectedAccountId,
+          api_type:publishNow
         }),
       })
 
@@ -640,6 +646,45 @@ export default function CreateCampaignPage() {
     )
   }
 
+  //select tiktok type to upload video
+  const renderTiktokAPiType = () => {    
+    return (
+      <div className="w-full flex flex-col items-center pt-8">
+        <div className="w-full text-center mb-8">
+          <h1 className="text-3xl font-bold mb-2">Choose Tiktok Campaign Publish type </h1>
+         
+            <div className="flex flex-col gap-3 p-4 w-128 mt-28 rounded-2xl border border-gray-200 shadow-sm bg-white">
+            <div className="flex items-center justify-between">
+              <span className="text-base font-semibold text-gray-900">
+                Publish Immediately
+              </span>
+              <Switch
+                checked={publishNow}
+                onCheckedChange={setPublishNow}
+                className="data-[state=checked]:bg-blue-600"
+              />
+            </div>
+
+            {/* Description */}
+            {publishNow ? (
+              <Label className="text-sm text-start font-medium text-blue-600">
+                Will publish directly to TikTok Feed
+              </Label>
+            ) : (
+              <Label className="text-sm text-start font-medium text-orange-600">
+                Will save as a Draft in TikTok
+              </Label>
+            )}
+            </div>
+
+
+          {error && <div className="bg-destructive/15 text-destructive p-4 rounded-md mb-6 w-full max-w-xl mx-auto">{error}</div>}
+        </div>
+        
+       
+      </div>
+    )
+  }
   return (
     <div className="w-full flex flex-col items-center justify-start p-6 bg-gray-50 min-h-screen pt-12">
       <div className="w-full max-w-6xl flex flex-col items-center">
@@ -647,6 +692,7 @@ export default function CreateCampaignPage() {
         {step === "products" && renderProductsStep()}
         {step === "videos" && renderVideosStep()}
         {step === "demos" && renderDemosStep()}
+        {step === "tiktokapitype" && renderTiktokAPiType()}
 
         {/* Navigation Buttons */}
         <div className="flex gap-4 mt-8 mb-8">
@@ -672,7 +718,7 @@ export default function CreateCampaignPage() {
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 Fetching info
               </>
-            ) : step === "demos" ? (
+            ) : step === "tiktokapitype" ? (
               "Create Campaign"
             ) : (
               "Continue"
