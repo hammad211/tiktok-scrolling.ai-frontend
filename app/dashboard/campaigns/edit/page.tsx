@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import { useRouter } from "next/navigation"
-
+import { Switch } from "@/components/ui/switch"
 interface DemoVideo {
   id: string
   title: string
@@ -34,6 +34,7 @@ interface Campaign {
   taskId?: string
   next_video_interval?: string[]
   url?: string
+  api_type: boolean
   selected_tiktok_account?: number
   generated_videos?: {
     id: number
@@ -292,7 +293,7 @@ export default function CampaignPage() {
   const [isAudioLoader, setIsAudioLoader] = useState<string | "">("")
 
   const [connectedAccounts, setConnectedAccounts] = useState<any[]>([])
-
+  const [publishNow, setPublishNow] = useState(campaign.api_type)
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize] = useState(8)
@@ -758,6 +759,42 @@ export default function CampaignPage() {
       console.error("Error updating selected account:", error)
     }
   }
+
+  const handleTiktokAPiType = async () => {
+    try {
+      const jwtToken = localStorage.getItem("jwtToken") || "";
+  
+      // Compute the new api_type (toggle)
+      const newApiType = !publishNow;
+  
+      // Update backend
+      await fetch(`${baseUrl}/update-campaign/${campaign.id}/`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({
+          api_type: newApiType,
+        }),
+      });
+  
+      const selectedCampaignRaw = localStorage.getItem("selectedCampaign");
+      if (selectedCampaignRaw) {
+        const selectedCampaign = JSON.parse(selectedCampaignRaw);
+  
+        if (selectedCampaign.id === campaign.id) {
+          selectedCampaign.api_type = newApiType;
+          localStorage.setItem("selectedCampaign", JSON.stringify(selectedCampaign));
+        }
+      }
+  
+      console.log("api_type updated to:", newApiType);
+    } catch (error) {
+      console.error("Error updating selected account:", error);
+    }
+  };
+  
 
   useEffect(() => {
     const fetchAccounts = async () => {
@@ -1947,6 +1984,37 @@ export default function CampaignPage() {
         </Card>
 
         <Card className="p-6">
+        <div className="w-full text-center mb-8">
+          <h1 className="text-sm font-bold mb-2">Choose Tiktok Campaign Publish type </h1>
+         
+            <div className="flex flex-col gap-3 p-4 w-128 rounded-2xl border border-gray-200 shadow-sm bg-white">
+            <div className="flex items-center justify-between">
+              <span className="text-base font-semibold text-gray-900">
+                Publish Immediately
+              </span>
+              <Switch
+                checked={publishNow}
+                onCheckedChange={setPublishNow}
+                className="data-[state=checked]:bg-blue-600"
+                onClick={handleTiktokAPiType}
+              />
+            </div>
+
+            {/* Description */}
+            {publishNow ? (
+              <Label className="text-sm text-start font-medium text-blue-600">
+                Will publish directly to TikTok Feed
+              </Label>
+            ) : (
+              <Label className="text-sm text-start font-medium text-orange-600">
+                Will save as a Draft in TikTok
+              </Label>
+            )}
+            </div>
+
+
+          {error && <div className="bg-destructive/15 text-destructive p-4 rounded-md mb-6 w-full max-w-xl mx-auto">{error}</div>}
+        </div>
           <h3 className="text-lg font-semibold mb-4">Auto-publishing</h3>
           <RadioGroup value={selectedAccount} onValueChange={handleAccountChange} className="space-y-3">
             <div className="flex items-center space-x-2">
