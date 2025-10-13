@@ -208,6 +208,10 @@ export default function UGCAdCreator() {
   // Switch toggle for tiktok publish video
   const [publishNow, setPublishNow] = useState(false);
 
+  const [allowPersonalBrand,setAllowPersonalBrand] = useState(false)
+  const [allowAnotherBrand,setAllowAnotherBrand] = useState(false)
+  const [brandedToTerms, setAgreeToBrandedTerms] = useState(false)
+  
   const selectedItem =
     selectedAvatar >= 0 && avatars[selectedAvatar]
       ? avatars[selectedAvatar]
@@ -2142,6 +2146,56 @@ export default function UGCAdCreator() {
                   <Switch checked={discloseContent} onCheckedChange={setDiscloseContent} />
                 </div>
 
+              {discloseContent && (
+              <div
+                className="bg-[#FFF4EC] border border-[#FFD5B8] rounded-xl p-4 mt-3 shadow-sm"
+              >
+                <h3 className="text-[#C85C00] font-semibold text-base mb-3">
+                  Promotional video (Paid partnership disclosure)
+                </h3>
+
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-start gap-2 bg-white p-3 rounded-lg border border-gray-200 hover:border-[#FFB36B] transition">
+                    <Checkbox
+                      id="personalBrand"
+                      checked={allowPersonalBrand}
+                      onCheckedChange={(checked) => setAllowPersonalBrand(checked === true)}
+                    />
+                    <div>
+                      <Label
+                        htmlFor="personalBrand"
+                        className="text-sm font-medium text-gray-800"
+                      >
+                        Your Brand
+                      </Label>
+                      <p className="text-xs text-gray-600 mt-1">
+                        You are promoting yourself or your own business.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-2 bg-white p-3 rounded-lg border border-gray-200 hover:border-[#FFB36B] transition">
+                    <Checkbox
+                      id="anotherBrand"
+                      checked={allowAnotherBrand}
+                      onCheckedChange={(checked) => setAllowAnotherBrand(checked === true)}
+                    />
+                    <div>
+                      <Label
+                        htmlFor="anotherBrand"
+                        className="text-sm font-medium text-gray-800"
+                      >
+                        Branded Content
+                      </Label>
+                      <p className="text-xs text-gray-600 mt-1">
+                        You are promoting another brand or a third party.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+                
                 {/* Music Usage Confirmation */}
                 <div className="flex items-start space-x-2">
                   <Checkbox 
@@ -2155,6 +2209,20 @@ export default function UGCAdCreator() {
                   </Label>
                 </div>
 
+                {/* Branded Content Policy */}
+               {discloseContent && allowAnotherBrand && ( 
+                <div className="flex items-start space-x-2">
+                  <Checkbox 
+                    id="terms" 
+                    checked={brandedToTerms} 
+                    onCheckedChange={(checked) => setAgreeToBrandedTerms(checked === true)} 
+                  />
+                  <Label htmlFor="terms" className="text-xs text-gray-600 leading-relaxed">
+                    I agree to TikTok's{" "}
+                    <span className="text-blue-600 underline cursor-pointer">Branded Content Policy</span>
+                  </Label>
+                </div>
+                )}
                 {/* Action Buttons */}
                 <div className="space-y-3 pt-4">
                   <Button
