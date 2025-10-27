@@ -7,9 +7,13 @@ import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 
 interface GoogleSignInButtonProps {
   className?: string;
+  label?: string;
 }
 
-const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ className = "" }) => {
+const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
+  className = "",
+  label = "Start Now",
+}) => {
   const router = useRouter();
   const { handleGoogleLogin, isLoading, error } = useGoogleAuth();
 
@@ -35,14 +39,14 @@ const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ className = "" 
         handleGoogleLogin();
       }}
       disabled={isLoading}
-      className={`flex items-center gap-2 ${className} bg-[#0F8BFF] hover:bg-blue-400 text-white px-6 py-3 rounded-full font-medium disabled:opacity-50 disabled:cursor-not-allowed`}
+      className={`flex items-center gap-2 ${className} text-white px-6 py-3 rounded-full font-medium disabled:opacity-50 disabled:cursor-not-allowed`}
     >
       {isLoading ? (
         <Loader2 className="animate-spin" size={20} />
       ) : (
         <Power size={20} />
       )}
-      Start Now
+      {label}
     </button>
   );
 };

@@ -1,9 +1,19 @@
+"use client"
+
+import { useEffect, useState } from "react";
 import Image from "next/image"
 import Link from "next/link"
 import { Play, Power, Check, X, Video, ImageIcon, User, Zap, Clock, Repeat } from "lucide-react"
 import LoginButton from "@/components/google-auth/loginButton"
 
 export default function Home() {
+  const [isBlack, setIsBlack] = useState(false);
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setIsBlack((prev) => !prev);
+    }, 1500);
+    return () => clearInterval(interval);
+  }, []);
   return (
     <div className="min-h-screen bg-white">
       {/* Header */}
@@ -35,7 +45,7 @@ export default function Home() {
           it&apos;s like a gen z marketing team, but way cheaper
         </p>
         <div className="mt-10 flex gap-4 justify-center">
-          <LoginButton />
+          <LoginButton className="bg-[#0F8BFF] hover:bg-blue-400"/>
           <Link
             href="#demo"
             className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-800 px-6 py-3 rounded-full font-medium"
@@ -43,6 +53,25 @@ export default function Home() {
             <Play size={20} />
             Demo
           </Link>
+        </div>
+        <div className="mt-10 flex gap-4 justify-center">
+        <LoginButton
+      className={`
+        px-6 py-3 
+        text-white font-medium text-lg
+        rounded-full
+        transition-all duration-500
+        shadow-md
+        ${
+          isBlack
+            ? "bg-black"
+            : "bg-gradient-to-r from-[#F55E57] via-[#F86D6B] to-[#7F52FF]"
+        }
+      `}
+      label="Start creating AI videos now →"
+    />
+
+
         </div>
       </section>
 
