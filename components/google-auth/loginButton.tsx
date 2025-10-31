@@ -4,6 +4,7 @@ import { Power, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
+import { FcGoogle } from "react-icons/fc";
 
 interface GoogleSignInButtonProps {
   className?: string;
@@ -11,19 +12,21 @@ interface GoogleSignInButtonProps {
   email?: string;
   type?: string;
   setEmail: (value: string) => void;
-
 }
 
 const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
   className = "",
-  label = "Start Now",
+  label = "Continue with Google",
   email = "",
   type = "",
   setEmail,
-
 }) => {
   const router = useRouter();
-  const { handleGoogleLogin, isLoading: googleLoading, error } = useGoogleAuth();
+  const {
+    handleGoogleLogin,
+    isLoading: googleLoading,
+    error,
+  } = useGoogleAuth();
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
@@ -41,21 +44,23 @@ const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
   };
 
   const isValidEmail = (email: string): boolean => {
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailPattern.test(email)) return false;
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailPattern.test(email)) return false;
 
-  const domain = email.split("@")[1]?.toLowerCase();
+    const domain = email.split("@")[1]?.toLowerCase();
 
-  if (!domain.endsWith(".com")) {
-    return false;
-  }
+    if (!domain.endsWith(".com")) {
+      return false;
+    }
 
-  return true;
-};
-
+    return true;
+  };
 
   const handleClick = async () => {
-    if (type === "gmaillogin") { handleGoogleLogin(); return; }
+    if (type === "gmaillogin") {
+      handleGoogleLogin();
+      return;
+    }
     if (!email || !/\S+@\S+\.\S+/.test(email)) {
       setMessage("⚠️ Please enter a valid email address.");
       return;
@@ -69,11 +74,13 @@ const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
     }
 
     if (!isValidDomain(email)) {
-      setMessage("❌ Unsupported email domain. Please use Gmail, Yahoo, or Outlook.");
+      setMessage(
+        "❌ Unsupported email domain. Please use Gmail, Yahoo, or Outlook."
+      );
       return;
     }
-    
-    if(!isValidEmail(email)){
+
+    if (!isValidEmail(email)) {
       setMessage("❌ Invalid email.");
       return;
     }
@@ -92,7 +99,7 @@ const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
           `✅ Check your inbox at ${email} for the magic login link! 
            (If you don’t see it, check your spam folder.)`
         );
-        setEmail("")
+        setEmail("");
       } else {
         setMessage("❌ Failed to send magic link. Please try again.");
       }
@@ -111,16 +118,16 @@ const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
       <button
         onClick={handleClick}
         disabled={loading}
-        className={`flex items-center justify-center gap-2 w-full sm:w-auto
-         hover:from-blue-600 hover:to-purple-700
-          text-white px-6 py-3 rounded-full font-medium shadow-md
+        className={`flex items-center justify-center
+        px-5 py-2 rounded-full font-medium shadow-md
           disabled:opacity-60 disabled:cursor-not-allowed ${className}`}
       >
         {loading ? (
           <Loader2 className="animate-spin" size={20} />
         ) : (
-          <Power size={20} />
+          <>{type === "gmaillogin" && <FcGoogle size={20} />} &nbsp;&nbsp;</>
         )}
+
         {loading ? "Please wait..." : label}
       </button>
 
@@ -146,4 +153,3 @@ const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
 };
 
 export default GoogleSignInButton;
-
