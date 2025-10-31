@@ -13,7 +13,7 @@ const AppLayout: FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [isChecking, setIsChecking] = useState(true);
 
-  const publicPaths = ["/privacy-policy", "/terms-of-service"];
+  const publicPaths = ["/privacy-policy", "/terms-of-service", "/magic-login"];
   const isPublicPage = publicPaths.includes(pathName);
 
   useEffect(() => {

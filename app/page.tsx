@@ -8,6 +8,7 @@ import LoginButton from "@/components/google-auth/loginButton"
 
 export default function Home() {
   const [isBlack, setIsBlack] = useState(false);
+  const [email, setEmail] = useState("");
   useEffect(() => {
     const interval = setInterval(() => {
       setIsBlack((prev) => !prev);
@@ -44,18 +45,19 @@ export default function Home() {
         <p className="mt-6 text-xl text-gray-600 max-w-2xl mx-auto">
           it&apos;s like a gen z marketing team, but way cheaper
         </p>
-        <div className="mt-10 flex gap-4 justify-center">
-          <LoginButton className="bg-[#0F8BFF] hover:bg-blue-400"/>
-          <Link
-            href="#demo"
-            className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-800 px-6 py-3 rounded-full font-medium"
-          >
-            <Play size={20} />
-            Demo
-          </Link>
-        </div>
-        <div className="mt-10 flex gap-4 justify-center">
-        <LoginButton
+        <div className="flex flex-col items-center mt-10">
+      <input
+        type="email"
+        placeholder="Type your email..."
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        className="w-80 px-4 py-3 rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-500 text-gray-800"/>
+      <div className="mt-6 flex justify-center">
+          <LoginButton
+          type={email}
+          email={email}
+          setEmail={setEmail}
+          label="Start creating AI videos now →"
       className={`
         px-6 py-3 
         text-white font-medium text-lg
@@ -68,10 +70,18 @@ export default function Home() {
             : "bg-gradient-to-r from-[#F55E57] via-[#F86D6B] to-[#7F52FF]"
         }
       `}
-      label="Start creating AI videos now →"
     />
-
-
+      </div>
+    </div>
+        <div className="mt-10 flex gap-4 justify-center">
+          <LoginButton type={'gmaillogin'} setEmail={setEmail} className="bg-[#0F8BFF] hover:bg-blue-400"/>
+          <Link
+            href="#demo"
+            className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-800 px-6 py-3 rounded-full font-medium"
+          >
+            <Play size={20} />
+            Demo
+          </Link>
         </div>
       </section>
 
