@@ -61,19 +61,25 @@ export default function Home() {
           <div className="rounded-3xl p-[16px] shadow-2xl border border-gray-200">
             <div className="bg-black text-white rounded-2xl p-6 w-[350px] flex flex-col items-center space-y-4">
               <input
-                type="email"
-                placeholder="Type your email..."
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-[304px] px-4 py-3 rounded-xl border-3 border-white focus:border-orange-500 focus:outline-none placeholder-gray-400 text-black"
-              />
+              type="email"
+              placeholder="Type your email..."
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-[304px] px-4 py-3 rounded-xl border-2 border-gray-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none placeholder-gray-400 text-black transition"
+            />
+
 
               <LoginButton
                 type={email}
                 email={email}
                 setEmail={setEmail}
                 label="Start taking AI photos now →"
-                className="w-[304px] py-3 bg-gradient-to-r from-orange-400 to-pink-500 text-black font-semibold rounded-xl hover:opacity-90 transition"
+                className={`w-[304px] py-3 font-semibold rounded-xl hover:opacity-90 transition border-2 ${
+                  isBlack
+                    ? "bg-black text-white"
+                    : "bg-gradient-to-r from-orange-400 to-pink-500 text-black"
+                }`}
+
               />
 
               <div className="flex items-center w-full">
