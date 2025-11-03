@@ -58,14 +58,14 @@ export default function Home() {
         </p>
         {/* Magic Link Box */}
         <div className="mt-10 flex flex-col items-center">
-          <div className="rounded-3xl p-[16px] shadow-2xl border border-gray-200">
-            <div className="bg-black text-white rounded-2xl p-6 w-[350px] flex flex-col items-center space-y-4">
+          <div className="rounded-3xl p-[16px] border border-black/20 bg-white">
+            <div className="bg-white text-black rounded-2xl p-6 w-[350px] flex flex-col items-center space-y-4">
               <input
               type="email"
               placeholder="Type your email..."
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-[304px] px-4 py-3 rounded-xl border-2 border-gray-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none placeholder-gray-400 text-black transition"
+              className="w-[304px] px-4 py-3 rounded-xl border border-black/20 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none placeholder-gray-500 text-black transition"
             />
 
 
@@ -73,8 +73,8 @@ export default function Home() {
                 type={email}
                 email={email}
                 setEmail={setEmail}
-                label="Start taking AI photos now →"
-                className={`w-[304px] py-3 font-semibold rounded-xl hover:opacity-90 transition border-2 ${
+                label="Start Creating →"
+                className={`w-[304px] py-3 font-semibold rounded-xl hover:opacity-90 transition border border-black/20 ${
                   isBlack
                     ? "bg-black text-white"
                     : "bg-gradient-to-r from-orange-400 to-pink-500 text-black"
@@ -83,15 +83,15 @@ export default function Home() {
               />
 
               <div className="flex items-center w-full">
-                <div className="flex-1 h-px bg-gray-700" />
-                <span className="mx-2 text-xs text-gray-400">or</span>
-                <div className="flex-1 h-px bg-gray-700" />
+                <div className="flex-1 h-px bg-gray-400" />
+                <span className="mx-2 text-xs text-gray-500">or</span>
+                <div className="flex-1 h-px bg-gray-400" />
               </div>
 
               <LoginButton
                 type={"gmaillogin"}
                 setEmail={setEmail}
-                className="w-[304px] bg-white text-black py-2 rounded-xl flex items-center justify-center space-x-2 font-medium hover:bg-gray-100 transition"
+                className="w-[304px] bg-white text-black border border-black/20 py-2 rounded-xl flex items-center justify-center space-x-2 font-medium hover:bg-gray-50 transition"
               />
 
               {/* Subtext */}
