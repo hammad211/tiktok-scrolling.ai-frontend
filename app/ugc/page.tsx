@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { ChevronLeft, ChevronRight, Plus, X, AlertCircle, ChevronDown } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, X, AlertCircle, ChevronDown, Divide } from 'lucide-react'
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
@@ -175,7 +175,7 @@ export default function UGCAdCreator() {
   const [discloseContent, setDiscloseContent] = useState(false)
   const [agreeToTerms, setAgreeToTerms] = useState(false)
   const [isTikTokPublishing, setIsTikTokPublishing] = useState(false)
-  
+
   // Sound Modal States
   const [isSoundModalOpen, setIsSoundModalOpen] = useState(false)
   const [soundModalTab, setSoundModalTab] = useState<"templates" | "uploaded">("templates")
@@ -191,7 +191,7 @@ export default function UGCAdCreator() {
   const [currentlyPlaying, setCurrentlyPlaying] = useState<string | null>(null)
   const [audioElements, setAudioElements] = useState<{ [key: string]: HTMLAudioElement }>({})
   const [isUpdatingAudio, setIsUpdatingAudio] = useState<string | null>(null)
-  
+
   // Add state for connected TikTok accounts
   const [connectedAccounts, setConnectedAccounts] = useState<any[]>([])
   const [isLoadingAccounts, setIsLoadingAccounts] = useState(false)
@@ -204,14 +204,14 @@ export default function UGCAdCreator() {
 
   // Loader
   const [isAudioLoader, setIsAudioLoader] = useState<string | "">("")
-  
+
   // Switch toggle for tiktok publish video
   const [publishNow, setPublishNow] = useState(false);
 
-  const [allowPersonalBrand,setAllowPersonalBrand] = useState(false)
-  const [allowAnotherBrand,setAllowAnotherBrand] = useState(false)
+  const [allowPersonalBrand, setAllowPersonalBrand] = useState(false)
+  const [allowAnotherBrand, setAllowAnotherBrand] = useState(false)
   const [brandedToTerms, setAgreeToBrandedTerms] = useState(false)
-  
+
   const selectedItem =
     selectedAvatar >= 0 && avatars[selectedAvatar]
       ? avatars[selectedAvatar]
@@ -245,7 +245,7 @@ export default function UGCAdCreator() {
       if (response.ok) {
         const data = await response.json()
         setConnectedAccounts(Array.isArray(data.accounts) ? data.accounts : [])
-        
+
         // Set the selected account to the user's selected account or the first available account
         if (user?.user?.selected_tiktok_account) {
           setSelectedAccount(user.user.selected_tiktok_account.toString())
@@ -456,7 +456,7 @@ export default function UGCAdCreator() {
 
       const intervalId = setInterval(async () => {
         let statusData: any
-        
+
         try {
           const statusRes = await fetch(`${baseUrl}/check-ad-video-status/${taskId}/`, {
             method: "GET",
@@ -472,14 +472,14 @@ export default function UGCAdCreator() {
               if (errorData.error === "Media not found") {
                 console.log("Media not found for task:", taskId, "- stopping polling")
                 clearInterval(intervalId)
-                
+
                 // Remove the video from generating list
                 setGeneratingVideos((prev: any) => {
                   const updated = prev.filter((video: any) => video.id !== tempId)
                   updateLocalStorage(updated)
                   return updated
                 })
-                
+
                 return
               }
             }
@@ -536,7 +536,6 @@ export default function UGCAdCreator() {
             return updated
           })
 
-          console.error("Video generation failed")
         }
       }, 10000)
 
@@ -753,10 +752,10 @@ export default function UGCAdCreator() {
     try {
       const jwtToken = localStorage.getItem("jwtToken") || "{}"
       const user = JSON.parse(localStorage.getItem("user") || "{}")
-      
+
       // Use the selected account from the modal
       const selectedAccountId = selectedAccount !== "no-account" ? selectedAccount : null
-      
+
       const res = await fetch(`${baseUrl}/post-ugc-video/`, {
         method: "POST",
         headers: {
@@ -767,11 +766,11 @@ export default function UGCAdCreator() {
           ugc_video_id: videoId,
           email: user?.user?.email,
           caption: caption,
-          selected_account_id: selectedAccountId ,// Send the selected account ID to backend
+          selected_account_id: selectedAccountId,// Send the selected account ID to backend
           type: publishNow
         }),
       })
-      
+
       let data;
       try {
         data = await res.json();
@@ -780,17 +779,17 @@ export default function UGCAdCreator() {
         showNotification('Error', 'Server returned invalid response. Please try again.', 'error');
         return;
       }
-      
+
       if (res.status === 429) {
         // Show rate limit notification
         showNotification('Rate limit exceeded', 'TikTok API limit reached. Please try again later.', 'warning');
         return;
       }
-      
+
       if (res.status === 403) {
         // Handle TikTok API restrictions (spam risk, etc.)
         let errorMessage = data.error || 'TikTok publishing is currently blocked. Please try again later or use the mobile app.';
-        
+
         // Try to parse detailed error information if available
         if (data.details) {
           try {
@@ -803,26 +802,26 @@ export default function UGCAdCreator() {
             console.log('Could not parse error details:', e);
           }
         }
-        
+
         showNotification('Publishing Blocked', errorMessage, 'warning');
         if (errorMessage === "spam_risk_too_many_pending_share") {
           showNotification('Publishing Blocked', 'Limit Reached, Max 5 videos allow,  please share the pending videos first', 'warning');
         }
         return;
       }
-      
+
       if (res.status === 500) {
         // Handle server errors
         showNotification('Server Error', data.error || 'Internal server error occurred. Please try again later.', 'error');
         return;
       }
-      
+
       if (!res.ok) {
         // Show generic error for other status codes
         if (data.details) {
           try {
             const parsed = JSON.parse(data.details);
-        
+
             const errorMessage =
               parsed?.error?.message ||
               parsed?.error?.code ||
@@ -846,7 +845,7 @@ export default function UGCAdCreator() {
         showNotification('Error', data.detials || `Request failed with status ${res.status}`, 'error');
         return;
       }
-      
+
       // Success - use the actual message from API response
       showNotification('Success', data.message || 'Video posted successfully!', 'success');
       console.log("UGC video posted successfully:", data.message)
@@ -868,11 +867,11 @@ export default function UGCAdCreator() {
   const openTikTokModal = (videoId: string) => {
     const index = allProduct.findIndex((product) => product.id === videoId)
     if (index !== -1) {
-    setCaption(allProduct[index].description)
+      setCaption(allProduct[index].description)
     } else {
       setCaption("")
-    console.warn("No matching product found for videoId:", videoId)
-  }
+      console.warn("No matching product found for videoId:", videoId)
+    }
 
     setSelectedVideoForPublish(videoId)
     setIsModalOpen(true)
@@ -919,7 +918,7 @@ export default function UGCAdCreator() {
     const files = event.target.files
     if (files && files.length > 0) {
       const file = files[0]
-      
+
       // Check if file is an audio file
       if (!file.type.startsWith('audio/')) {
         showNotification('Error', 'Please select an audio file', 'error')
@@ -940,7 +939,7 @@ export default function UGCAdCreator() {
 
       try {
         const { jwtToken, user } = getAuthDetails()
-        
+
         const formData = new FormData()
         formData.append('email', user?.user?.email || '')
         formData.append('name', file.name)
@@ -956,25 +955,25 @@ export default function UGCAdCreator() {
 
         if (response.ok) {
           const data = await response.json()
-          
+
           // Remove the uploaded file from uploadedSounds since it will be in userAudioFiles
           setUploadedSounds(prev => prev.filter(sound => sound.id !== tempId))
-          
+
           // Refresh the user audio files list from server
           await fetchUserAudioFiles()
-          
+
           showNotification('Success', 'Audio file uploaded successfully!', 'success')
         } else {
           const errorData = await response.json()
           console.error("Failed to upload audio:", errorData)
-          
+
           // Remove the failed upload
           setUploadedSounds(prev => prev.filter(sound => sound.id !== tempId))
           showNotification('Error', errorData.error || 'Failed to upload audio file', 'error')
         }
       } catch (error) {
         console.error("Error uploading audio:", error)
-        
+
         // Remove the failed upload
         setUploadedSounds(prev => prev.filter(sound => sound.id !== tempId))
         showNotification('Error', 'Network error occurred while uploading', 'error')
@@ -986,10 +985,10 @@ export default function UGCAdCreator() {
     // Check if deleting a server-side audio file
     if (soundId.startsWith('server-')) {
       const audioId = soundId.replace('server-', '')
-      
+
       try {
         const { jwtToken, user } = getAuthDetails()
-        
+
         const response = await fetch(`${baseUrl}/delete/${audioId}/`, {
           method: "DELETE",
           headers: {
@@ -1000,16 +999,16 @@ export default function UGCAdCreator() {
 
         if (response.ok) {
           const data = await response.json()
-          
+
           // Clear selection if the deleted file was selected
           if (selectedSound === soundId) {
             setSelectedSound(null)
             setSelectedSoundName("")
           }
-          
+
           // Refresh the user audio files list from server
           await fetchUserAudioFiles()
-          
+
           showNotification('Success', 'Audio file deleted successfully!', 'success')
         } else {
           const errorData = await response.json()
@@ -1023,13 +1022,13 @@ export default function UGCAdCreator() {
     } else {
       // Handle local uploaded sounds (existing functionality)
       setUploadedSounds(prev => prev.filter(sound => sound.id !== soundId))
-      
+
       // Clear selection if the deleted file was selected
       if (selectedSound === soundId) {
         setSelectedSound(null)
         setSelectedSoundName("")
       }
-      
+
       showNotification('Success', 'Audio file deleted successfully!', 'success')
     }
   }
@@ -1049,10 +1048,10 @@ export default function UGCAdCreator() {
     if (editingSoundId && editingSoundId.startsWith('server-')) {
       const audioId = editingSoundId.replace('server-', '')
       setIsUpdatingAudio(editingSoundId)
-      
+
       try {
         const { jwtToken, user } = getAuthDetails()
-        
+
         const response = await fetch(`${baseUrl}/update/${audioId}/`, {
           method: "PUT",
           headers: {
@@ -1066,20 +1065,20 @@ export default function UGCAdCreator() {
 
         if (response.ok) {
           const data = await response.json()
-          
+
           // Update selected sound name if it's the same file
           if (selectedSound === editingSoundId) {
             setSelectedSoundName(data.name)
           }
-          
+
           // Clear editing state immediately
           setEditingSoundId(null)
           setEditingSoundName("")
           setIsUpdatingAudio(null)
-          
+
           // Refresh the user audio files list from server
           await fetchUserAudioFiles()
-          
+
           // Show success notification
           showNotification('Success', 'Audio name updated successfully!', 'success')
         } else {
@@ -1095,12 +1094,12 @@ export default function UGCAdCreator() {
       }
     } else {
       // Handle local uploaded sounds (existing functionality)
-      setUploadedSounds(prev => prev.map(sound => 
-        sound.id === editingSoundId 
+      setUploadedSounds(prev => prev.map(sound =>
+        sound.id === editingSoundId
           ? { ...sound, name: editingSoundName.trim() }
           : sound
       ))
-      
+
       setEditingSoundId(null)
       setEditingSoundName("")
       showNotification('Success', 'Audio name updated successfully!', 'success')
@@ -1125,12 +1124,12 @@ export default function UGCAdCreator() {
       }
 
       let audio = audioElements[soundId]
-      
+
       if (!audio) {
         audio = new Audio(`${baseUrl}/${audioUrl}`)
         audio.loop = true // Enable repeat playback
         audio.preload = 'metadata'
-        
+
         // Store the audio element
         setAudioElements(prev => ({
           ...prev,
@@ -1173,7 +1172,7 @@ export default function UGCAdCreator() {
     setIsLoadingUserAudio(true)
     try {
       const { jwtToken, user } = getAuthDetails()
-      
+
       const response = await fetch(`${baseUrl}/get-user-audio-files/`, {
         method: "GET",
         headers: {
@@ -1202,7 +1201,7 @@ export default function UGCAdCreator() {
     setIsLoadingTiktokSounds(true)
     try {
       const { jwtToken, user } = getAuthDetails()
-      
+
       const response = await fetch(`${baseUrl}/get-tiktok-sounds/`, {
         method: "GET",
         headers: {
@@ -1288,9 +1287,8 @@ export default function UGCAdCreator() {
                           {products.map((product) => (
                             <button
                               key={product.id}
-                              className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 ${
-                                selectedProduct?.id === product.id ? "bg-blue-50 text-blue-600 font-medium" : ""
-                              }`}
+                              className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 ${selectedProduct?.id === product.id ? "bg-blue-50 text-blue-600 font-medium" : ""
+                                }`}
                               onClick={() => handleProductSelect(product)}
                             >
                               {product.name}
@@ -1586,9 +1584,8 @@ export default function UGCAdCreator() {
                     demos.map((demo, index) => (
                       <button
                         key={demo.id || index}
-                        className={`w-14 h-24 bg-gray-300 rounded-lg overflow-hidden ${
-                          selectedDemo === index + 1 ? "ring-2 ring-blue-500" : ""
-                        }`}
+                        className={`w-14 h-24 bg-gray-300 rounded-lg overflow-hidden ${selectedDemo === index + 1 ? "ring-2 ring-blue-500" : ""
+                          }`}
                         onClick={() => setSelectedDemo(index + 1)}
                       >
                         <div className="w-full h-full flex items-center justify-center relative">
@@ -1675,55 +1672,55 @@ export default function UGCAdCreator() {
                         className="w-full h-full object-cover"
                       />
                     )}
-<div
-  className={`absolute inset-0 flex ${getJustifyClass(selected as "top" | "middle" | "bottom")} justify-center
+                    <div
+                      className={`absolute inset-0 flex ${getJustifyClass(selected as "top" | "middle" | "bottom")} justify-center
     ${selected === "bottom" ? "pb-16" : ""}
     ${selected === "top" ? "pt-16" : ""}
   `}
->
-  <div className="text-center text-white p-4 max-w-[320px]">
-    <div
-      className="text-1xl font-bold"
-      style={{
-        textShadow: `
+                    >
+                      <div className="text-center text-white p-4 max-w-[320px]">
+                        <div
+                          className="text-1xl font-bold"
+                          style={{
+                            textShadow: `
           -1px -1px 0 #000,
           1px -1px 0 #000,
           -1px  1px 0 #000,
           1px  1px 0 #000
         `,
-      }}
-    >
-      {hookText
-        .split(" ")
-        .reduce((acc: string[], word) => {
-          const lastLine = acc[acc.length - 1] || "";
-          if ((lastLine + " " + word).trim().length <= 30) {
-            acc[acc.length - 1] = (lastLine + " " + word).trim();
-          } else {
-            acc.push(word);
-          }
-          return acc;
-        }, [""])
-        .map((line, idx) => (
-          <p
-            key={idx}
-            className="font-bold"
-            style={{
-              fontSize: "1.32rem",
-              textShadow: `
+                          }}
+                        >
+                          {hookText
+                            .split(" ")
+                            .reduce((acc: string[], word) => {
+                              const lastLine = acc[acc.length - 1] || "";
+                              if ((lastLine + " " + word).trim().length <= 30) {
+                                acc[acc.length - 1] = (lastLine + " " + word).trim();
+                              } else {
+                                acc.push(word);
+                              }
+                              return acc;
+                            }, [""])
+                            .map((line, idx) => (
+                              <p
+                                key={idx}
+                                className="font-bold"
+                                style={{
+                                  fontSize: "1.32rem",
+                                  textShadow: `
                 -1px -1px 0 #000,
                 1px -1px 0 #000,
                 -1px  1px 0 #000,
                 1px  1px 0 #000
               `,
-            }}
-          >
-            {line}
-          </p>
-        ))}
-    </div>
-  </div>
-</div>
+                                }}
+                              >
+                                {line}
+                              </p>
+                            ))}
+                        </div>
+                      </div>
+                    </div>
 
 
                     <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
@@ -1731,11 +1728,10 @@ export default function UGCAdCreator() {
                         <button
                           key={btn.id}
                           onClick={() => setSelected(btn.id)}
-                          className={`inline-flex items-center justify-center gap-2 border border-input shadow-sm h-8 rounded-md px-3 text-xs transition-colors ${
-                            selected === btn.id
-                              ? "bg-white text-black"
-                              : "bg-background opacity-50 hover:bg-accent hover:text-accent-foreground"
-                          }`}
+                          className={`inline-flex items-center justify-center gap-2 border border-input shadow-sm h-8 rounded-md px-3 text-xs transition-colors ${selected === btn.id
+                            ? "bg-white text-black"
+                            : "bg-background opacity-50 hover:bg-accent hover:text-accent-foreground"
+                            }`}
                         >
                           {btn.icon}
                         </button>
@@ -1823,8 +1819,8 @@ export default function UGCAdCreator() {
                             user_audio_id: parseInt(selectedSound.replace('server-', ''))
                           })
                         }
-                        
-                        
+
+
 
                         const res = await fetch(`${baseUrl}/create-ugc-video/`, {
                           method: "POST",
@@ -1930,53 +1926,53 @@ export default function UGCAdCreator() {
                   return getTimestamp(b.id) - getTimestamp(a.id)
                 })
                 .map((video) => (
-                <div key={video.id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
-                  {/* Video status: {video.status} */}
+                  <div key={video.id} className="relative rounded-lg overflow-hidden bg-gray-100 aspect-[9/16]">
+                    {/* Video status: {video.status} */}
 
-                  {video.status === "generating" ? (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-4">
-                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mb-2"></div>
-                      <p className="text-sm text-center text-gray-600">Generating video...</p>
-                    </div>
-                  ) : video.status === "pending" ? (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-4">
-                      <div className="animate-pulse rounded-full h-12 w-12 bg-orange-500 mb-2"></div>
-                      <p className="text-sm text-center text-gray-600">Video processing...</p>
-                    </div>
-                  ) : video.status === "completed" && video.url ? (
-                    <video
-                      src={video.url}
-                      controls
-                      className="w-full h-full object-cover"
-                      key={`video-${video.id}`} // Force re-render when URL changes
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <p className="text-sm text-center text-gray-600">Unknown status: {video.status}</p>
-                    </div>
-                  )}
+                    {video.status === "generating" ? (
+                      <div className="w-full h-full flex flex-col items-center justify-center p-4">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mb-2"></div>
+                        <p className="text-sm text-center text-gray-600">Generating video...</p>
+                      </div>
+                    ) : video.status === "pending" ? (
+                      <div className="w-full h-full flex flex-col items-center justify-center p-4">
+                        <div className="animate-pulse rounded-full h-12 w-12 bg-orange-500 mb-2"></div>
+                        <p className="text-sm text-center text-gray-600">Video processing...</p>
+                      </div>
+                    ) : video.status === "completed" && video.url ? (
+                      <video
+                        src={video.url}
+                        controls
+                        className="w-full h-full object-cover"
+                        key={`video-${video.id}`} // Force re-render when URL changes
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <p className="text-sm text-center text-gray-600">Unknown status: {video.status}</p>
+                      </div>
+                    )}
 
-                  {video.status === "completed" && (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        openTikTokModal(video.id)
-                      }}
-                      className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 48 48"
-                        fill="currentColor"
-                        className="h-4 w-4 text-white"
+                    {video.status === "completed" && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          openTikTokModal(video.id)
+                        }}
+                        className="absolute top-2 right-2 z-10 bg-black/50 p-1 rounded-full hover:bg-black/70"
                       >
-                        <path d="M36.4 13.3c-3 0-5.7-1.4-7.5-3.6v14.6c0 6.5-5.2 11.8-11.7 11.8S5.5 30.8 5.5 24.3c0-6.5 5.2-11.8 11.7-11.8 1.5 0 2.9.3 4.2.8v5.1a7.3 7.3 0 0 0-4.2-1.3c-4 0-7.2 3.3-7.2 7.2 0 4 3.2 7.2 7.2 7.2 4 0 7.2-3.3 7.2-7.2V5h5.3c.5 4.6 4.2 8.2 8.8 8.6v5.7z" />
-                      </svg>
-                    </button>
-                  )}
-                  
-                </div>
-              ))}
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 48 48"
+                          fill="currentColor"
+                          className="h-4 w-4 text-white"
+                        >
+                          <path d="M36.4 13.3c-3 0-5.7-1.4-7.5-3.6v14.6c0 6.5-5.2 11.8-11.7 11.8S5.5 30.8 5.5 24.3c0-6.5 5.2-11.8 11.7-11.8 1.5 0 2.9.3 4.2.8v5.1a7.3 7.3 0 0 0-4.2-1.3c-4 0-7.2 3.3-7.2 7.2 0 4 3.2 7.2 7.2 7.2 4 0 7.2-3.3 7.2-7.2V5h5.3c.5 4.6 4.2 8.2 8.8 8.6v5.7z" />
+                        </svg>
+                      </button>
+                    )}
+
+                  </div>
+                ))}
 
               {/* Existing videos */}
               {demovideos.map(({ id, url }) => (
@@ -2037,7 +2033,7 @@ export default function UGCAdCreator() {
               <div className="space-y-6">
                 {/* Select Account */}
                 <div>
-                  <Label className="text-sm font-medium text-gray-700 mb-2 block">Select account</Label>
+                  <Label className="text-sm font-medium text-gray-900 mb-2 block">Select account</Label>
                   {/* Note: This selection is only for this post, it does not change the user's default account */}
                   <Select value={selectedAccount} onValueChange={handleAccountChange}>
                     <SelectTrigger className="w-full">
@@ -2059,25 +2055,25 @@ export default function UGCAdCreator() {
                   </Select>
                 </div>
                 <div className="p-2 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="font-medium text-gray-900">Publish Immediately</span>
-            <Switch checked={publishNow} onCheckedChange={setPublishNow} />
-          </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-gray-900" >Publish Immediately</span>
+                    <Switch checked={publishNow} onCheckedChange={setPublishNow} className="data-[state=checked]:bg-orange-600 data-[state=unchecked]:bg-gray-200" />
+                  </div>
 
-          {publishNow ? (
-            <Label className="text-sm font-medium text-gray-600 block">
-              Will publish to TikTok Feed
-            </Label>
-          ) : (
-            <Label className="text-sm font-medium text-gray-600 block">
-              Will send to TikTok as Draft
-            </Label>
-          )}
-        </div>
+                  {publishNow ? (
+                    <Label className="text-xs font-medium text-gray-500 block">
+                      Will publish to TikTok Feed
+                    </Label>
+                  ) : (
+                    <Label className="text-xs font-medium text-gray-500 block">
+                      Will send to TikTok as Draft
+                    </Label>
+                  )}
+                </div>
 
                 {/* Caption */}
                 <div>
-                  <Label className="text-sm font-medium text-gray-700 mb-2 block">Caption</Label>
+                  <Label className="text-sm font-medium text-gray-900 mb-2 block ">Caption</Label>
                   <Textarea
                     placeholder="Add a title that describes your video"
                     value={caption}
@@ -2085,53 +2081,67 @@ export default function UGCAdCreator() {
                     className="min-h-[100px] resize-none"
                     maxLength={150}
                   />
-                  <div className="text-xs text-gray-500 mt-1 text-right">{caption.length}/150</div>
+                  {/* <div className="text-xs text-gray-500 mt-1 text-right">{caption.length}/150</div> */}
                 </div>
 
                 {/* Who can view this video */}
                 <div>
-                  <Label className="text-sm font-medium text-gray-700 mb-2 block">Who can view this video</Label>
+                  <Label className="text-sm font-medium text-gray-900 mb-2 block">Who can view this video</Label>
+                  {allowAnotherBrand && (
+                    <Label className="text-xs font-medium block text-orange-500 mb-2">
+                      Branded content visibility cannot be set to private
+                    </Label>
+                  )}
                   <Select value={visibility} onValueChange={setVisibility}>
                     <SelectTrigger className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="public">Public</SelectItem>
-                      <SelectItem value="friends">Friends</SelectItem>
-                      <SelectItem value="private">Private</SelectItem>
+                      <SelectItem value="friends">Friends Only</SelectItem>
+                      <SelectItem
+                        value="private"
+                        disabled={allowAnotherBrand}
+                        className={allowAnotherBrand ? "opacity-50 cursor-not-allowed" : ""}
+                      >
+                        Private
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
                 {/* Allow users to */}
                 <div>
-                  <Label className="text-sm font-medium text-gray-700 mb-3 block">Allow users to</Label>
-                  <div className="space-y-3">
+                  <Label className="text-sm font-medium text-gray-900 mb-3 block">Allow users to</Label>
+                  <div className="flex items-center space-x-4 ">
                     <div className="flex items-center space-x-2">
-                      <Checkbox 
-                        id="comment" 
-                        checked={allowComment} 
-                        onCheckedChange={(checked) => setAllowComment(checked === true)} 
+                      <Checkbox
+                        id="comment"
+                        checked={allowComment}
+                        onCheckedChange={(checked) => setAllowComment(checked === true)}
+                        className="data-[state=checked]:bg-blue-600 data-[state=checked]:text-white rounded-none"
                       />
                       <Label htmlFor="comment" className="text-sm text-gray-600">
                         Comment
                       </Label>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <Checkbox 
-                        id="duet" 
-                        checked={allowDuet} 
-                        onCheckedChange={(checked) => setAllowDuet(checked === true)} 
+                      <Checkbox
+                        id="duet"
+                        checked={allowDuet}
+                        onCheckedChange={(checked) => setAllowDuet(checked === true)}
+                        className="data-[state=checked]:bg-blue-600 data-[state=checked]:text-white rounded-none"
                       />
                       <Label htmlFor="duet" className="text-sm text-gray-600">
                         Duet
                       </Label>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <Checkbox 
-                        id="stitch" 
-                        checked={allowStitch} 
-                        onCheckedChange={(checked) => setAllowStitch(checked === true)} 
+                      <Checkbox
+                        id="stitch"
+                        checked={allowStitch}
+                        onCheckedChange={(checked) => setAllowStitch(checked === true)}
+                        className="data-[state=checked]:bg-blue-600 data-[state=checked]:text-white rounded-none"
                       />
                       <Label htmlFor="stitch" className="text-sm text-gray-600">
                         Stitch
@@ -2142,89 +2152,131 @@ export default function UGCAdCreator() {
 
                 {/* Disclose video content */}
                 <div className="flex items-center justify-between">
-                  <Label className="text-sm font-medium text-gray-700">Disclose video content</Label>
-                  <Switch checked={discloseContent} onCheckedChange={setDiscloseContent} />
-                </div>
 
-              {discloseContent && (
-              <div
-                className="bg-[#FFF4EC] border border-[#FFD5B8] rounded-xl p-4 mt-3 shadow-sm"
-              >
-                <h3 className="text-[#C85C00] font-semibold text-base mb-3">
-                  Promotional video (Paid partnership disclosure)
-                </h3>
+                  <div>
+                    <Label className="text-sm font-medium text-gray-900">Disclose video content</Label>
+                    {(allowPersonalBrand && !allowAnotherBrand) && (
+                      <div>
+                        <Label htmlFor="terms" className="text-xs text-gray-500 leading-relaxed ">
+                          Your photo/video will be labeled as 'Promotional <br />content'
+                        </Label>
+                      </div>
+                    )}
 
-                <div className="flex flex-col gap-3">
-                  <div className="flex items-start gap-2 bg-white p-3 rounded-lg border border-gray-200 hover:border-[#FFB36B] transition">
-                    <Checkbox
-                      id="personalBrand"
-                      checked={allowPersonalBrand}
-                      onCheckedChange={(checked) => setAllowPersonalBrand(checked === true)}
-                    />
-                    <div>
-                      <Label
-                        htmlFor="personalBrand"
-                        className="text-sm font-medium text-gray-800"
-                      >
-                        Your Brand
-                      </Label>
-                      <p className="text-xs text-gray-600 mt-1">
-                        You are promoting yourself or your own business.
-                      </p>
-                    </div>
+                    {((!allowPersonalBrand && allowAnotherBrand) || (allowPersonalBrand && allowAnotherBrand)) && (
+                      <div>
+                        <Label htmlFor="terms" className="text-xs text-gray-500 leading-relaxed ">
+                          Your photo/video will be labeled as 'Paid partnership'
+                        </Label>
+                      </div>
+                    )}
                   </div>
 
-                  <div className="flex items-start gap-2 bg-white p-3 rounded-lg border border-gray-200 hover:border-[#FFB36B] transition">
-                    <Checkbox
-                      id="anotherBrand"
-                      checked={allowAnotherBrand}
-                      onCheckedChange={(checked) => setAllowAnotherBrand(checked === true)}
-                    />
-                    <div>
-                      <Label
-                        htmlFor="anotherBrand"
-                        className="text-sm font-medium text-gray-800"
-                      >
-                        Branded Content
-                      </Label>
-                      <p className="text-xs text-gray-600 mt-1">
-                        You are promoting another brand or a third party.
-                      </p>
+                  <Switch checked={discloseContent} onCheckedChange={setDiscloseContent} className="data-[state=checked]:bg-orange-600 data-[state=unchecked]:bg-gray-200" />
+                </div>
+
+
+                {discloseContent && (
+
+                  <div className="flex flex-col ">
+                    <div className="flex items-start gap-2 p-2">
+                      <Checkbox
+                        id="personalBrand"
+                        checked={allowPersonalBrand}
+                        onCheckedChange={(checked) => setAllowPersonalBrand(checked === true)}
+                        className="data-[state=checked]:bg-blue-600 data-[state=checked]:text-white mt-1 rounded-none"
+                      />
+                      <div>
+                        <Label
+                          htmlFor="personalBrand"
+                          className="text-sm font-medium text-gray-800"
+
+                        >
+                          Your Brand
+                        </Label>
+                        <p className="text-xs text-gray-600 mt-1">
+                          You are promoting yourself or your own business.
+                        </p>
+                      </div>
                     </div>
+
+                    <div className="flex items-start gap-2 p-2">
+                      <Checkbox
+                        id="anotherBrand"
+                        checked={allowAnotherBrand}
+                        disabled={visibility === "private"}
+                        onCheckedChange={(checked) => setAllowAnotherBrand(checked === true)}
+                        className="data-[state=checked]:bg-blue-600 data-[state=checked]:text-white mt-1 rounded-none disabled:bg-gray-200 
+        disabled:text-gray-400 
+        disabled:opacity-50 
+        disabled:cursor-not-allowed"
+                      />
+                      <div>
+                        <Label
+                          htmlFor="anotherBrand"
+                          className="text-sm font-medium text-gray-800"
+                        >
+                          Branded Content
+                        </Label>
+                        <p className="text-xs text-gray-600 mt-1">
+                          You are promoting another brand or a third party.
+                        </p>
+
+                        {visibility === "private" && (<div className=" pt-1">
+                          <Label htmlFor="terms" className="text-xs text-red-500 leading-relaxed">
+                            Visibility for branded content can't be private.
+                          </Label>
+                        </div>)}
+                      </div>
+                    </div>
+
+
+                    <hr className="mt-3" />
                   </div>
-                </div>
-              </div>
-            )}
-                
-                {/* Music Usage Confirmation */}
-                <div className="flex items-start space-x-2">
-                  <Checkbox 
-                    id="terms" 
-                    checked={agreeToTerms} 
-                    onCheckedChange={(checked) => setAgreeToTerms(checked === true)} 
-                  />
-                  <Label htmlFor="terms" className="text-xs text-gray-600 leading-relaxed">
-                    I agree to TikTok's{" "}
-                    <span className="text-blue-600 underline cursor-pointer">Music Usage Confirmation</span>
-                  </Label>
-                </div>
+
+                )}
+                {!allowPersonalBrand && !allowAnotherBrand &&
+                  discloseContent && ( // <--- Logical AND for the second condition
+                    <div className="pl-6 pt-1">
+                      <Label htmlFor="terms" className="text-xs text-red-500 leading-relaxed">
+                        You need to indicate if your content promotes yourself, a third party, or both.
+                      </Label>
+                    </div>
+                  )
+                }
 
                 {/* Branded Content Policy */}
-               {discloseContent && allowAnotherBrand && ( 
-                <div className="flex items-start space-x-2">
-                  <Checkbox 
-                    id="terms" 
-                    checked={brandedToTerms} 
-                    onCheckedChange={(checked) => setAgreeToBrandedTerms(checked === true)} 
-                  />
-                  <Label htmlFor="terms" className="text-xs text-gray-600 leading-relaxed">
-                    I agree to TikTok's{" "}
-                    <span className="text-blue-600 underline cursor-pointer">Branded Content Policy</span>
-                  </Label>
-                </div>
+                {discloseContent && allowAnotherBrand && (
+                  <div className="flex items-start space-x-2 pl-3 ">
+                    <Checkbox
+                      id="terms"
+                      checked={brandedToTerms}
+                      onCheckedChange={(checked) => setAgreeToBrandedTerms(checked === true)}
+                      className="data-[state=checked]:bg-blue-600 data-[state=checked]:text-white mt-0.5 rounded-none"
+                    />
+                    <Label htmlFor="terms" className="text-xs text-gray-600 leading-relaxed">
+                     By posting, you agree to TikTok's {" "}
+                      <a href="https://www.tiktok.com/legal/page/global/bc-policy/en" className="text-gray-600  underline cursor-pointer">Branded Content Policy</a>
+                    </Label>
+                  </div>
                 )}
+                {(!discloseContent || allowPersonalBrand || allowAnotherBrand) && (
+                  <div className="flex items-start space-x-2 pl-3">
+                    <Checkbox
+                      id="terms"
+                      checked={agreeToTerms}
+                      onCheckedChange={(checked) => setAgreeToTerms(checked === true)}
+                      className="data-[state=checked]:bg-blue-600 data-[state=checked]:text-white mt-0.5 rounded-none"
+                    />
+                    <Label htmlFor="terms" className="text-xs text-gray-600 leading-relaxed">
+                      By posting, you agree to TikTok's {" "}
+                      <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" className="text-gray-450 underline cursor-pointer">Music Usage Confirmation</a>
+                    </Label>
+                  </div>
+                )}
+
                 {/* Action Buttons */}
-                <div className="space-y-3 pt-4">
+                <div className="space-y-3">
                   <Button
                     onClick={handleTikTokPublish}
                     className="w-full bg-[#0F8BFF] hover:bg-[#00000] text-white font-medium py-3"
@@ -2247,10 +2299,10 @@ export default function UGCAdCreator() {
             </div>
           </div>
         </DialogContent>
-      </Dialog>
+      </Dialog >
 
       {/* Sound Selection Modal */}
-      <Dialog open={isSoundModalOpen} onOpenChange={setIsSoundModalOpen}>
+      < Dialog open={isSoundModalOpen} onOpenChange={setIsSoundModalOpen} >
         <DialogContent className="max-w-2xl w-full max-h-[80vh] p-0 overflow-hidden [&>button]:hidden">
           <div className="p-6">
             <div className="flex items-center justify-between mb-6">
@@ -2274,11 +2326,10 @@ export default function UGCAdCreator() {
                     setSelectedSoundName("")
                   }
                 }}
-                className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-                  soundModalTab === "templates"
-                    ? "bg-gray-100 text-gray-900"
-                    : "text-gray-500 hover:text-gray-700"
-                }`}
+                className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${soundModalTab === "templates"
+                  ? "bg-gray-100 text-gray-900"
+                  : "text-gray-500 hover:text-gray-700"
+                  }`}
               >
                 Templates
               </button>
@@ -2291,11 +2342,10 @@ export default function UGCAdCreator() {
                     setSelectedSoundName("")
                   }
                 }}
-                className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-                  soundModalTab === "uploaded"
-                    ? "bg-gray-100 text-gray-900"
-                    : "text-gray-500 hover:text-gray-700"
-                }`}
+                className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${soundModalTab === "uploaded"
+                  ? "bg-gray-100 text-gray-900"
+                  : "text-gray-500 hover:text-gray-700"
+                  }`}
               >
                 Uploaded Sounds
               </button>
@@ -2306,9 +2356,8 @@ export default function UGCAdCreator() {
               <div className="grid grid-cols-3 gap-4 max-h-[400px] overflow-y-auto px-2 py-2">
                 {/* No Sound Option */}
                 <div
-                  className={`relative cursor-pointer rounded-lg overflow-hidden ${
-                    selectedSound === "no-sound" ? "ring-2 ring-blue-500" : ""
-                  }`}
+                  className={`relative cursor-pointer rounded-lg overflow-hidden ${selectedSound === "no-sound" ? "ring-2 ring-blue-500" : ""
+                    }`}
                   onClick={() => {
                     setSelectedSound("no-sound")
                     setSelectedSoundName("No Sound")
@@ -2338,59 +2387,57 @@ export default function UGCAdCreator() {
                     <div
                       key={sound.id}
                       data-sound-id={sound.id}
-                      className={`relative cursor-pointer rounded-lg overflow-hidden ${
-                        selectedSound === `tiktok-${sound.id}` ? "ring-2 ring-blue-500 bg-blue-50" : ""
-                      }`}
+                      className={`relative cursor-pointer rounded-lg overflow-hidden ${selectedSound === `tiktok-${sound.id}` ? "ring-2 ring-blue-500 bg-blue-50" : ""
+                        }`}
                       onClick={() => {
                         setSelectedSound(`tiktok-${sound.id}`)
                         setSelectedSoundName(sound.name)
                       }}
                     >
                       <div className="aspect-square bg-gray-300 flex items-center justify-center relative group">
-                                              <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all duration-200 flex items-center justify-center z-30">
-                        <div className={`transition-opacity duration-200 ${
-                          'opacity-0 group-hover:opacity-100'
-                        }`}>
-                          {isAudioLoader === `tiktok-${sound.id}` ? (
-                            <div className="p-2 bg-black bg-opacity-50 rounded-full">
-                              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div>
-                            </div>
-                          ) : (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                playAudio(`tiktok-${sound.id}`, sound.audio_file)
-                              }}
-                              className="p-2 bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 transition-all duration-200"
-                            >
-                              {currentlyPlaying === `tiktok-${sound.id}` ? (
-                                <svg
-                                  xmlns="http://www.w3.org/2000/svg"
-                                  viewBox="0 0 24 24"
-                                  fill="currentColor"
-                                  className="h-6 w-6 text-white"
-                                >
-                                  <rect x="6" y="4" width="4" height="16" />
-                                  <rect x="14" y="4" width="4" height="16" />
-                                </svg>
-                              ) : (
-                                <svg
-                                  xmlns="http://www.w3.org/2000/svg"
-                                  viewBox="0 0 24 24"
-                                  fill="currentColor"
-                                  className="h-6 w-6 text-white"
-                                >
-                                  <path d="M8 5v14l11-7z" />
-                                </svg>
-                              )}
-                            </button>
-                          )}
+                        <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all duration-200 flex items-center justify-center z-30">
+                          <div className={`transition-opacity duration-200 ${'opacity-0 group-hover:opacity-100'
+                            }`}>
+                            {isAudioLoader === `tiktok-${sound.id}` ? (
+                              <div className="p-2 bg-black bg-opacity-50 rounded-full">
+                                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  playAudio(`tiktok-${sound.id}`, sound.audio_file)
+                                }}
+                                className="p-2 bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 transition-all duration-200"
+                              >
+                                {currentlyPlaying === `tiktok-${sound.id}` ? (
+                                  <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    viewBox="0 0 24 24"
+                                    fill="currentColor"
+                                    className="h-6 w-6 text-white"
+                                  >
+                                    <rect x="6" y="4" width="4" height="16" />
+                                    <rect x="14" y="4" width="4" height="16" />
+                                  </svg>
+                                ) : (
+                                  <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    viewBox="0 0 24 24"
+                                    fill="currentColor"
+                                    className="h-6 w-6 text-white"
+                                  >
+                                    <path d="M8 5v14l11-7z" />
+                                  </svg>
+                                )}
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
                         {sound.image ? (
                           <div className="relative w-full h-full">
-                            <img 
-                              src={`${baseUrl}/${sound.image}`} 
+                            <img
+                              src={`${baseUrl}/${sound.image}`}
                               alt={sound.name}
                               className="w-full h-full object-cover"
                               onLoad={() => {
@@ -2493,11 +2540,10 @@ export default function UGCAdCreator() {
                 <div className="space-y-3">
                   {/* Currently uploading files */}
                   {uploadedSounds.map((sound) => (
-                    <div 
-                      key={sound.id} 
-                      className={`bg-white border border-gray-200 rounded-lg p-4 cursor-pointer ${
-                        selectedSound === sound.id ? "ring-2 ring-blue-500 bg-blue-50" : ""
-                      }`}
+                    <div
+                      key={sound.id}
+                      className={`bg-white border border-gray-200 rounded-lg p-4 cursor-pointer ${selectedSound === sound.id ? "ring-2 ring-blue-500 bg-blue-50" : ""
+                        }`}
                       onClick={() => {
                         if (!sound.isUploading) {
                           setSelectedSound(sound.id)
@@ -2554,7 +2600,7 @@ export default function UGCAdCreator() {
                             <span className="text-sm text-gray-500">Uploading...</span>
                           ) : editingSoundId === sound.id ? (
                             <>
-                              <button 
+                              <button
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   handleSaveEdit()
@@ -2563,7 +2609,7 @@ export default function UGCAdCreator() {
                               >
                                 Save
                               </button>
-                              <button 
+                              <button
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   handleCancelEdit()
@@ -2575,7 +2621,7 @@ export default function UGCAdCreator() {
                             </>
                           ) : (
                             <>
-                              <button 
+                              <button
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   handleEditSound(sound.id, sound.name)
@@ -2584,7 +2630,7 @@ export default function UGCAdCreator() {
                               >
                                 Edit
                               </button>
-                              <button 
+                              <button
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   handleDeleteSound(sound.id)
@@ -2621,11 +2667,10 @@ export default function UGCAdCreator() {
                     ))
                   ) : userAudioFiles.length > 0 ? (
                     userAudioFiles.map((audioFile) => (
-                      <div 
-                        key={`server-${audioFile.id}-${audioFile.updated_at}`} 
-                        className={`bg-white border border-gray-200 rounded-lg p-4 cursor-pointer ${
-                          selectedSound === `server-${audioFile.id}` ? "ring-2 ring-blue-500 bg-blue-50" : ""
-                        }`}
+                      <div
+                        key={`server-${audioFile.id}-${audioFile.updated_at}`}
+                        className={`bg-white border border-gray-200 rounded-lg p-4 cursor-pointer ${selectedSound === `server-${audioFile.id}` ? "ring-2 ring-blue-500 bg-blue-50" : ""
+                          }`}
                         onClick={() => {
                           setSelectedSound(`server-${audioFile.id}`)
                           setSelectedSoundName(audioFile.name)
@@ -2634,65 +2679,64 @@ export default function UGCAdCreator() {
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center relative group">
                             <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all duration-200 flex items-center justify-center z-30">
-                              <div className={`transition-opacity duration-200 ${
-                                'opacity-0 group-hover:opacity-100'
+                              <div className={`transition-opacity duration-200 ${'opacity-0 group-hover:opacity-100'
                                 }`}>
                                 {isAudioLoader === `server-${audioFile.id}` ? (
                                   <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
-                                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-black"></div>
-                                </div>
+                                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-black"></div>
+                                  </div>
                                 ) :
-                                (
+                                  (
                                     <button
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    playAudio(`server-${audioFile.id}`, audioFile.audio_file)
-                                  }}
-                                  className="p-1.5 bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 transition-all duration-200"
-                                >
-                                  {currentlyPlaying === `server-${audioFile.id}` ? (
-                                    <svg
-                                      xmlns="http://www.w3.org/2000/svg"
-                                      viewBox="0 0 24 24"
-                                      fill="currentColor"
-                                      className="h-4 w-4 text-white"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        playAudio(`server-${audioFile.id}`, audioFile.audio_file)
+                                      }}
+                                      className="p-1.5 bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 transition-all duration-200"
                                     >
-                                      <rect x="6" y="4" width="4" height="16" />
-                                      <rect x="14" y="4" width="4" height="16" />
-                                    </svg>
-                                  ) : (
-                                    <svg
-                                      xmlns="http://www.w3.org/2000/svg"
-                                      viewBox="0 0 24 24"
-                                      fill="currentColor"
-                                      className="h-4 w-4 text-white"
-                                    >
-                                      <path d="M8 5v14l11-7z" />
-                                    </svg>
+                                      {currentlyPlaying === `server-${audioFile.id}` ? (
+                                        <svg
+                                          xmlns="http://www.w3.org/2000/svg"
+                                          viewBox="0 0 24 24"
+                                          fill="currentColor"
+                                          className="h-4 w-4 text-white"
+                                        >
+                                          <rect x="6" y="4" width="4" height="16" />
+                                          <rect x="14" y="4" width="4" height="16" />
+                                        </svg>
+                                      ) : (
+                                        <svg
+                                          xmlns="http://www.w3.org/2000/svg"
+                                          viewBox="0 0 24 24"
+                                          fill="currentColor"
+                                          className="h-4 w-4 text-white"
+                                        >
+                                          <path d="M8 5v14l11-7z" />
+                                        </svg>
+                                      )}
+                                    </button>
                                   )}
-                                </button>
-                                )}
                               </div>
                             </div>
                             {isAudioLoader === `server-${audioFile.id}` ? (
-                            <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
-                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-black"></div>
-                          </div>
+                              <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
+                                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-black"></div>
+                              </div>
                             ) : (
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              className="h-5 w-5 text-gray-600"
-                            >
-                              <path d="M9 18V5l12-2v13" />
-                              <circle cx="6" cy="18" r="3" />
-                              <circle cx="18" cy="16" r="3" />
-                            </svg>
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="h-5 w-5 text-gray-600"
+                              >
+                                <path d="M9 18V5l12-2v13" />
+                                <circle cx="6" cy="18" r="3" />
+                                <circle cx="18" cy="16" r="3" />
+                              </svg>
                             )}
                             {currentlyPlaying === `server-${audioFile.id}` && (
                               <div className="absolute inset-0 bg-black bg-opacity-30 flex items-center justify-center z-20">
@@ -2739,7 +2783,7 @@ export default function UGCAdCreator() {
                               <span className="text-sm text-gray-500">Updating...</span>
                             ) : editingSoundId === `server-${audioFile.id}` ? (
                               <>
-                                <button 
+                                <button
                                   onClick={(e) => {
                                     e.stopPropagation()
                                     handleSaveEdit()
@@ -2748,7 +2792,7 @@ export default function UGCAdCreator() {
                                 >
                                   Save
                                 </button>
-                                <button 
+                                <button
                                   onClick={(e) => {
                                     e.stopPropagation()
                                     handleCancelEdit()
@@ -2760,7 +2804,7 @@ export default function UGCAdCreator() {
                               </>
                             ) : (
                               <>
-                                <button 
+                                <button
                                   onClick={(e) => {
                                     e.stopPropagation()
                                     handleEditSound(`server-${audioFile.id}`, audioFile.name)
@@ -2769,7 +2813,7 @@ export default function UGCAdCreator() {
                                 >
                                   Edit
                                 </button>
-                                <button 
+                                <button
                                   onClick={(e) => {
                                     e.stopPropagation()
                                     handleDeleteSound(`server-${audioFile.id}`)
@@ -2809,7 +2853,7 @@ export default function UGCAdCreator() {
             )}
           </div>
         </DialogContent>
-      </Dialog>
+      </Dialog >
     </>
   )
 }
