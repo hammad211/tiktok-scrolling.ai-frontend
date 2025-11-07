@@ -74,7 +74,9 @@ class PlanManager {
           authManager.logout();
           return null;
         }
-        throw new Error(`HTTP error! status: ${response.status}`);
+
+        console.log(`HTTP error! status: ${response.status}`);
+        // throw new Error(`HTTP error! status: ${response.status}`);
       }
 
       const data = await response.json();
