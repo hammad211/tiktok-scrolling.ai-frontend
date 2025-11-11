@@ -1,9 +1,31 @@
-import Image from "next/image"
-import Link from "next/link"
-import { Play, Power, Check, X, Video, ImageIcon, User, Zap, Clock, Repeat } from "lucide-react"
-import LoginButton from "@/components/google-auth/loginButton"
+"use client";
+
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import {
+  Play,
+  Power,
+  Check,
+  X,
+  Video,
+  ImageIcon,
+  User,
+  Zap,
+  Clock,
+  Repeat,
+} from "lucide-react";
+import LoginButton from "@/components/google-auth/loginButton";
 
 export default function Home() {
+  const [isBlack, setIsBlack] = useState(false);
+  const [email, setEmail] = useState("");
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setIsBlack((prev) => !prev);
+    }, 1500);
+    return () => clearInterval(interval);
+  }, []);
   return (
     <div className="min-h-screen bg-white">
       {/* Header */}
@@ -34,8 +56,53 @@ export default function Home() {
         <p className="mt-6 text-xl text-gray-600 max-w-2xl mx-auto">
           it&apos;s like a gen z marketing team, but way cheaper
         </p>
+        {/* Magic Link Box */}
+        <div className="mt-10 flex flex-col items-center">
+          <div className="rounded-3xl p-[16px] border border-black/20 bg-white">
+            <div className="bg-white text-black rounded-2xl p-6 w-[350px] flex flex-col items-center space-y-4">
+              <input
+              type="email"
+              placeholder="Type your email..."
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-[304px] px-4 py-3 rounded-xl border border-black/20 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 focus:outline-none placeholder-gray-500 text-black transition"
+            />
+
+
+              <LoginButton
+                type={email}
+                email={email}
+                setEmail={setEmail}
+                label="Start Creating →"
+                className={`w-[304px] py-3 font-semibold rounded-xl hover:opacity-90 transition border border-black/20 ${
+                  isBlack
+                    ? "bg-black text-white"
+                    : "bg-gradient-to-r from-orange-400 to-pink-500 text-black"
+                }`}
+
+              />
+
+              <div className="flex items-center w-full">
+                <div className="flex-1 h-px bg-gray-400" />
+                <span className="mx-2 text-xs text-gray-500">or</span>
+                <div className="flex-1 h-px bg-gray-400" />
+              </div>
+
+              <LoginButton
+                type={"gmaillogin"}
+                setEmail={setEmail}
+                className="w-[304px] bg-white text-black border border-black/20 py-2 rounded-xl flex items-center justify-center space-x-2 font-medium hover:bg-gray-50 transition"
+              />
+
+              {/* Subtext */}
+              <p className="text-[11px] text-gray-500 text-center">
+                If you already have an account, we&apos;ll log you in
+              </p>
+            </div>
+          </div>
+        </div>
+
         <div className="mt-10 flex gap-4 justify-center">
-          <LoginButton />
           <Link
             href="#demo"
             className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-800 px-6 py-3 rounded-full font-medium"
@@ -78,25 +145,30 @@ export default function Home() {
             <div className="absolute inset-0 bg-black/10"></div>
             <video className="w-full h-full object-cover" controls>
               <source src="/videos/video.mp4" type="video/mp4" />
-              Your browser does not support the video tag. 
-              <a href="/videos/video.mp4" download>Download the video</a>
+              Your browser does not support the video tag.
+              <a href="/videos/video.mp4" download>
+                Download the video
+              </a>
             </video>
           </div>
           <div className="relative w-48 h-96 bg-gray-200 rounded-3xl overflow-hidden border border-gray-300 shadow-md">
             <div className="absolute inset-0 bg-black/10"></div>
             <video className="w-full h-full object-cover" controls>
               <source src="/videos/video2.mp4" type="video/mp4" />
-              Your browser does not support the video tag. 
-              <a href="/videos/video2.mp4" download>Download the video</a>
+              Your browser does not support the video tag.
+              <a href="/videos/video2.mp4" download>
+                Download the video
+              </a>
             </video>
           </div>
         </div>
       </section>
 
-
       {/* Alternatives Section */}
       <section className="container mx-auto px-4 py-16">
-        <h2 className="text-4xl font-bold text-center mb-16">Alternatives are expensive.</h2>
+        <h2 className="text-4xl font-bold text-center mb-16">
+          Alternatives are expensive.
+        </h2>
         <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
           {/* UGC Agencies */}
           <div className="border border-red-200 bg-red-50 rounded-xl p-8">
@@ -113,7 +185,9 @@ export default function Home() {
               <h3 className="font-bold text-xl">Doing it yourself</h3>
               <span className="text-red-500 text-2xl">✕</span>
             </div>
-            <p className="text-gray-700">Time-consuming. Ideation, planning, iteration.</p>
+            <p className="text-gray-700">
+              Time-consuming. Ideation, planning, iteration.
+            </p>
           </div>
 
           {/* ScrollerAI */}
@@ -122,7 +196,9 @@ export default function Home() {
               <h3 className="font-bold text-xl">Scrolling.ai</h3>
               <span className="text-green-500 text-2xl">✓</span>
             </div>
-            <p className="text-gray-700">Automatically creating & publishing content.</p>
+            <p className="text-gray-700">
+              Automatically creating & publishing content.
+            </p>
           </div>
         </div>
       </section>
@@ -136,8 +212,12 @@ export default function Home() {
             <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
               <Video className="text-blue-600" size={20} />
             </div>
-            <h3 className="font-bold text-lg mb-2">Create &quot;hook + demo&quot; videos</h3>
-            <p className="text-gray-600 text-sm">Create & publish UGC videos promoting your product demo</p>
+            <h3 className="font-bold text-lg mb-2">
+              Create &quot;hook + demo&quot; videos
+            </h3>
+            <p className="text-gray-600 text-sm">
+              Create & publish UGC videos promoting your product demo
+            </p>
           </div>
 
           {/* Feature 2 */}
@@ -146,7 +226,9 @@ export default function Home() {
               <ImageIcon className="text-green-600" size={20} />
             </div>
             <h3 className="font-bold text-lg mb-2">Create slideshow videos</h3>
-            <p className="text-gray-600 text-sm">Create & publish AI image slideshows to TikTok</p>
+            <p className="text-gray-600 text-sm">
+              Create & publish AI image slideshows to TikTok
+            </p>
           </div>
 
           {/* Feature 3 */}
@@ -156,7 +238,8 @@ export default function Home() {
             </div>
             <h3 className="font-bold text-lg mb-2">UGC Avatar Generator</h3>
             <p className="text-gray-600 text-sm">
-              Create custom AI avatars for the UGC &quot;hook + demo&quot; video format
+              Create custom AI avatars for the UGC &quot;hook + demo&quot; video
+              format
             </p>
           </div>
 
@@ -166,7 +249,9 @@ export default function Home() {
               <Repeat className="text-green-600" size={20} />
             </div>
             <h3 className="font-bold text-lg mb-2">Automated Campaigns</h3>
-            <p className="text-gray-600 text-sm">Automatically create & auto-publish content to your TikTok account</p>
+            <p className="text-gray-600 text-sm">
+              Automatically create & auto-publish content to your TikTok account
+            </p>
           </div>
 
           {/* Feature 5 */}
@@ -175,7 +260,9 @@ export default function Home() {
               <Zap className="text-orange-600" size={20} />
             </div>
             <h3 className="font-bold text-lg mb-2">Hook Generator</h3>
-            <p className="text-gray-600 text-sm">Auto-magically generate and save viral hooks for your videos</p>
+            <p className="text-gray-600 text-sm">
+              Auto-magically generate and save viral hooks for your videos
+            </p>
           </div>
 
           {/* Feature 6 */}
@@ -183,15 +270,21 @@ export default function Home() {
             <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center mb-4">
               <ImageIcon className="text-green-600" size={20} />
             </div>
-            <h3 className="font-bold text-lg mb-2">Create greenscreen meme videos</h3>
-            <p className="text-gray-600 text-sm">Create reactive meme videos about your product or service</p>
+            <h3 className="font-bold text-lg mb-2">
+              Create greenscreen meme videos
+            </h3>
+            <p className="text-gray-600 text-sm">
+              Create reactive meme videos about your product or service
+            </p>
           </div>
         </div>
       </section>
 
       {/* Pricing Section */}
       <section className="container mx-auto px-4 py-16">
-        <h2 className="text-4xl font-bold text-center mb-16" id="pricing">Choose your plan</h2>
+        <h2 className="text-4xl font-bold text-center mb-16" id="pricing">
+          Choose your plan
+        </h2>
         <div className="grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
           {/* Starter Plan */}
           <div className="bg-white rounded-xl p-8 shadow-sm border relative">
@@ -209,7 +302,9 @@ export default function Home() {
               </li>
               <li className="flex items-start">
                 <ImageIcon className="mr-2 h-5 w-5 text-gray-500 mt-0.5" />
-                <span className="text-sm">No access to AI slideshow generator</span>
+                <span className="text-sm">
+                  No access to AI slideshow generator
+                </span>
               </li>
               <li className="flex items-start">
                 <User className="mr-2 h-5 w-5 text-gray-500 mt-0.5" />
@@ -221,7 +316,9 @@ export default function Home() {
               </li>
               <li className="flex items-start">
                 <User className="mr-2 h-5 w-5 text-gray-500 mt-0.5" />
-                <span className="text-sm">Create your own AI avatars (25 images and 5 videos)</span>
+                <span className="text-sm">
+                  Create your own AI avatars (25 images and 5 videos)
+                </span>
               </li>
               <li className="flex items-start">
                 <X className="mr-2 h-5 w-5 text-gray-500 mt-0.5" />
@@ -256,7 +353,9 @@ export default function Home() {
               </li>
               <li className="flex items-start">
                 <ImageIcon className="mr-2 h-5 w-5 text-gray-500 mt-0.5" />
-                <span className="text-sm">Access to AI slideshow generator</span>
+                <span className="text-sm">
+                  Access to AI slideshow generator
+                </span>
               </li>
               <li className="flex items-start">
                 <User className="mr-2 h-5 w-5 text-gray-500 mt-0.5" />
@@ -268,7 +367,9 @@ export default function Home() {
               </li>
               <li className="flex items-start">
                 <User className="mr-2 h-5 w-5 text-gray-500 mt-0.5" />
-                <span className="text-sm">Create your own AI avatars (100 images and 25 videos)</span>
+                <span className="text-sm">
+                  Create your own AI avatars (100 images and 25 videos)
+                </span>
               </li>
               <li className="flex items-start">
                 <Check className="mr-2 h-5 w-5 text-gray-500 mt-0.5" />
@@ -300,7 +401,9 @@ export default function Home() {
               </li>
               <li className="flex items-start">
                 <ImageIcon className="mr-2 h-5 w-5 text-gray-500 mt-0.5" />
-                <span className="text-sm">Access to AI slideshow generator</span>
+                <span className="text-sm">
+                  Access to AI slideshow generator
+                </span>
               </li>
               <li className="flex items-start">
                 <User className="mr-2 h-5 w-5 text-gray-500 mt-0.5" />
@@ -312,7 +415,9 @@ export default function Home() {
               </li>
               <li className="flex items-start">
                 <User className="mr-2 h-5 w-5 text-gray-500 mt-0.5" />
-                <span className="text-sm">Create your own AI avatars (200 images and 50 videos)</span>
+                <span className="text-sm">
+                  Create your own AI avatars (200 images and 50 videos)
+                </span>
               </li>
               <li className="flex items-start">
                 <Check className="mr-2 h-5 w-5 text-gray-500 mt-0.5" />
@@ -351,12 +456,18 @@ export default function Home() {
             <h3 className="font-bold mb-4">Product</h3>
             <ul className="space-y-2">
               <li>
-                <Link href="#" className="text-gray-600 hover:text-gray-900 text-sm">
+                <Link
+                  href="#"
+                  className="text-gray-600 hover:text-gray-900 text-sm"
+                >
                   Features
                 </Link>
               </li>
               <li>
-                <Link href="#" className="text-gray-600 hover:text-gray-900 text-sm">
+                <Link
+                  href="#"
+                  className="text-gray-600 hover:text-gray-900 text-sm"
+                >
                   Pricing
                 </Link>
               </li>
@@ -367,12 +478,18 @@ export default function Home() {
             <h3 className="font-bold mb-4">Company</h3>
             <ul className="space-y-2">
               <li>
-                <Link href="#" className="text-gray-600 hover:text-gray-900 text-sm">
+                <Link
+                  href="#"
+                  className="text-gray-600 hover:text-gray-900 text-sm"
+                >
                   About
                 </Link>
               </li>
               <li>
-                <Link href="#" className="text-gray-600 hover:text-gray-900 text-sm">
+                <Link
+                  href="#"
+                  className="text-gray-600 hover:text-gray-900 text-sm"
+                >
                   Contact
                 </Link>
               </li>
@@ -383,21 +500,29 @@ export default function Home() {
             <h3 className="font-bold mb-4">Legal</h3>
             <ul className="space-y-2">
               <li>
-              <Link href="/privacy-policy" className="text-gray-600 hover:text-gray-900 text-sm">
-                Privacy Policy
-              </Link>
+                <Link
+                  href="/privacy-policy"
+                  className="text-gray-600 hover:text-gray-900 text-sm"
+                >
+                  Privacy Policy
+                </Link>
               </li>
               <li>
-              <Link href="/terms-of-service" className="text-gray-600 hover:text-gray-900 text-sm">
-                Terms of Service
-              </Link>
+                <Link
+                  href="/terms-of-service"
+                  className="text-gray-600 hover:text-gray-900 text-sm"
+                >
+                  Terms of Service
+                </Link>
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-12 text-center text-sm text-gray-600">© 2025 Scrolling.ai. All rights reserved.</div>
+        <div className="mt-12 text-center text-sm text-gray-600">
+          © 2025 Scrolling.ai. All rights reserved.
+        </div>
       </footer>
     </div>
-  )
+  );
 }

@@ -1,4 +1,5 @@
 import { ImageIcon, ArrowRight } from "lucide-react";
+import { useRouter } from "next/navigation"
 import { JSX } from "react";
 
 type SlideCardProps = {
@@ -6,6 +7,7 @@ type SlideCardProps = {
   title: string;
   description: string;
   disabled?: boolean;
+  href?: string;
 };
 
 export default function SlideCard({
@@ -13,10 +15,20 @@ export default function SlideCard({
   title,
   description,
   disabled,
+  href,
 }: SlideCardProps) {
+  const router = useRouter();
+
+  const handleClick = () => {
+    if (!disabled && href) {
+      router.push(href);
+    }
+  };
+
   return (
     <div
-      className={`bg-white rounded-xl p-4 w-full shadow-md border flex items-center justify-between transition
+      onClick={handleClick}
+      className={`bg-white rounded-xl p-4 w-full shadow-md border flex items-center justify-between transition cursor-pointer
         ${disabled ? "opacity-50 cursor-not-allowed pointer-events-none" : "hover:shadow-lg"}`}
     >
       <div className="flex items-center gap-4">

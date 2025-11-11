@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react"
 import { ArrowLeft, Trash2, ChevronUp, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { cn } from "@/lib/utils"
+import { cn, showNotification } from "@/lib/utils"
 import { useRouter } from "next/navigation"
 
 // Updated Image interface to include prompt
@@ -378,9 +378,16 @@ export default function ImageToVideoPage() {
       const data = await response.json()
       console.log("API Response:", data)
 
+      if (response.status === 429) {
+        // Show rate limit notification
+        showNotification('Rate limit exceeded', 'Video generation limit reached. Please try again later.', 'warning');
+        setIsGenerating(false)
+        return
+      }
+
       if (!response.ok) {
         // Display the error message from the API response
-        alert(data.error || "Failed to generate video")
+        showNotification('Error', data.error || 'Failed to generate video', 'error')
         setIsGenerating(false)
         return
       }
@@ -394,7 +401,7 @@ export default function ImageToVideoPage() {
       }
     } catch (error) {
       console.error("Error generating video:", error)
-      alert("An error occurred while generating the video")
+      showNotification('Error', 'Network error occurred', 'error')
       setIsGenerating(false)
     }
     // Don't set isGenerating to false here - it will be set to false when polling completes
@@ -459,14 +466,14 @@ export default function ImageToVideoPage() {
             >
               {isGenerating ? "Generating..." : "Generate Video"}
             </Button>
-
+{/* 
             <Button
               variant="outline"
               onClick={handleCreateImage}
               className="w-full border-gray-300 text-gray-700 font-medium py-3"
             >
               Create image with same character
-            </Button>
+            </Button> */}
 
             <div className="mt-8">
               <h2 className="text-sm font-medium text-gray-700 mb-4">Videos</h2>
@@ -480,7 +487,7 @@ export default function ImageToVideoPage() {
                   ) : videos.length > 0 && videos[0] ? (
                     videos[0].url ? (
                       <video
-                        ref={(el) => (videoRefs.current[0] = el)}
+                        ref={(el) => { videoRefs.current[0] = el }}
                         src={videos[0].url}
                         className="w-full h-full object-cover"
                         controls
@@ -503,7 +510,7 @@ export default function ImageToVideoPage() {
                   {shouldShowLoader && videos.length > 0 ? (
                     videos[0].url ? (
                       <video
-                        ref={(el) => (videoRefs.current[1] = el)}
+                        ref={(el) => { videoRefs.current[1] = el }}
                         src={videos[0].url}
                         className="w-full h-full object-cover"
                         controls
@@ -521,7 +528,7 @@ export default function ImageToVideoPage() {
                   ) : videos.length > 1 ? (
                     videos[1].url ? (
                       <video
-                        ref={(el) => (videoRefs.current[1] = el)}
+                        ref={(el) => { videoRefs.current[1] = el }}
                         src={videos[1].url}
                         className="w-full h-full object-cover"
                         controls
@@ -544,7 +551,7 @@ export default function ImageToVideoPage() {
                   {shouldShowLoader && videos.length > 1 ? (
                     videos[1].url ? (
                       <video
-                        ref={(el) => (videoRefs.current[2] = el)}
+                        ref={(el) => { videoRefs.current[2] = el }}
                         src={videos[1].url}
                         className="w-full h-full object-cover"
                         controls
@@ -562,7 +569,7 @@ export default function ImageToVideoPage() {
                   ) : videos.length > 2 ? (
                     videos[2].url ? (
                       <video
-                        ref={(el) => (videoRefs.current[2] = el)}
+                        ref={(el) => { videoRefs.current[2] = el }}
                         src={videos[2].url}
                         className="w-full h-full object-cover"
                         controls
@@ -585,7 +592,7 @@ export default function ImageToVideoPage() {
                   {shouldShowLoader && videos.length > 2 ? (
                     videos[2].url ? (
                       <video
-                        ref={(el) => (videoRefs.current[3] = el)}
+                        ref={(el) => { videoRefs.current[3] = el }}
                         src={videos[2].url}
                         className="w-full h-full object-cover"
                         controls
@@ -603,7 +610,7 @@ export default function ImageToVideoPage() {
                   ) : videos.length > 3 ? (
                     videos[3].url ? (
                       <video
-                        ref={(el) => (videoRefs.current[3] = el)}
+                        ref={(el) => { videoRefs.current[3] = el }}
                         src={videos[3].url}
                         className="w-full h-full object-cover"
                         controls

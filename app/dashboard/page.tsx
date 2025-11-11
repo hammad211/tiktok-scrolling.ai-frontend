@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import FeatureCardGrid from "../../components/dashboard/featureCardGrid";
 import SlideCard from "@/components/dashboard/slideCard";
 import { ImageIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 interface Plan {
   id: string;
@@ -16,6 +17,7 @@ interface Plan {
 
 export default function Page() {
   const [currentPlan, setCurrentPlan] = useState<Plan | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     const getCurrentPlan = async () => {
@@ -78,14 +80,17 @@ export default function Page() {
       ),
       title: "Connect TikTok account",
       description: "Estimated 30 seconds",
+      href: "/dashboard/settings?section=connected-accounts"
     },
     {
       title: "Add your first product",
       description: "Estimated 30 seconds",
+      href: "/dashboard/settings?section=products"
     },
     {
       title: "Upload product demo video",
       description: "Estimated 30 seconds",
+      href: "/dashboard/settings?section=demos"
     },
   ];
 
@@ -115,6 +120,7 @@ export default function Page() {
               title={step.title}
               description={step.description}
               disabled={step.disabled}
+              href={step.href}
             />
           </div>
         ))}

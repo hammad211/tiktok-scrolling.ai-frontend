@@ -161,11 +161,12 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
 
   const featuresList = [
     [
-      "Generate 10 videos per month",
-      "All 200+ UGC avatars included",
-      "Unlimited viral hooks",
-      "Create your own AI avatars (25 images, 5 videos)",
-      "Basic avatar customization",
+      "Everything in Growth, plus...",
+      "Generate 150 videos per month",
+      "Advanced AI avatar customization",
+      "Create your own AI avatars (200 images, 50 videos)",
+      "Priority support",
+      "Advanced analytics",
     ],
     [
       "Everything in Starter, plus...",
@@ -176,12 +177,11 @@ export function PlanModal({ isOpen, onClose }: PlanModalProps) {
       "Schedule and automate videos",
     ],
     [
-      "Everything in Growth, plus...",
-      "Generate 150 videos per month",
-      "Advanced AI avatar customization",
-      "Create your own AI avatars (200 images, 50 videos)",
-      "Priority support",
-      "Advanced analytics",
+      "Generate 10 videos per month",
+      "All 200+ UGC avatars included",
+      "Unlimited viral hooks",
+      "Create your own AI avatars (25 images, 5 videos)",
+      "Basic avatar customization",
     ],
   ]
 

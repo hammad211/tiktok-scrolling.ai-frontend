@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useRouter } from "next/navigation"
 import { Card } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { usePlan } from "@/hooks/usePlan"
 
 const examplePlaceholders = [
   "e.g. Indian girl, sunset in background",
@@ -54,7 +55,7 @@ export default function DashboardPage() {
   const [charIndex, setCharIndex] = useState(0)
   const [images, setImages] = useState<DashboardImage[]>([])
   const [videos, setVideos] = useState<Video[]>([])
-  const [userPlan, setUserPlan] = useState<Plan | null>(null)
+  const { plan: userPlan, hasRemainingAvatars } = usePlan()
   const [disabledPlan, setDisabledPlan] = useState(false)
   const [selfieMode, setSelfieMode] = useState<"selfie" | "no-selfie">("selfie")
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
@@ -94,43 +95,16 @@ export default function DashboardPage() {
   useEffect(() => {
     getData("get-all-videos", "videos")
     getData("get-all-images", "images")
-    getCurrentPlan()
   }, [])
 
-  const getCurrentPlan = async () => {
-    try {
-      const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
-      const userData = JSON.parse(localStorage.getItem("user") || "{}")
-      const jwtToken = localStorage.getItem("jwtToken") || "{}"
-
-      const res = await fetch(`${baseUrl}/get-subscriptions-by-email/`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${jwtToken}`,
-        },
-        body: JSON.stringify({
-          email: userData?.user?.email,
-        }),
-      })
-      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
-      const data = await res.json()
-      setUserPlan(data.user_plan)
-      if (data.user_plan?.avatars === 0) {
-        setDisabledPlan(true)
-      }
-    } catch (err) {
-      console.error("Error fetching current plan", err)
-      if (!userPlan) {
-        setDisabledPlan(true)
-      }
-      else if (userPlan?.avatars === 0)
-      {
-        alert("Please Upgrade subscription to create more avatars!")
-        setDisabledPlan(true)
-      }
+  // Update disabled state based on plan
+  useEffect(() => {
+    if (!hasRemainingAvatars) {
+      setDisabledPlan(true);
+    } else {
+      setDisabledPlan(false);
     }
-  }
+  }, [hasRemainingAvatars]);
 
   const handleFileUpload = async (file: File) => {
     try {

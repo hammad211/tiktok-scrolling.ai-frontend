@@ -20,7 +20,7 @@ const cards: CardData[] = [
     icon: "user",
     title: "UGC Avatar Generator",
     description: 'Create custom AI avatars for the UGC "hook + demo" video format',
-    href: "/ugc-creator"
+    href: "/avatars"
   },
   {
     icon: "zap",
