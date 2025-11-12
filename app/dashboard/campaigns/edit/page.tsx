@@ -114,47 +114,47 @@ const addHoursToTime = (timeStr: string, hours: number): string => {
   const [hoursStr, minutesStr] = timeStr.split(":")
   const currentHours = parseInt(hoursStr, 10)
   const minutes = parseInt(minutesStr, 10)
-  
+
   let newHours = currentHours + hours
   while (newHours >= 24) {
     newHours -= 24
   }
-  
+
   return `${newHours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`
 }
 
 // Helper function to calculate time difference in hours
 const getTimeDifferenceInHours = (time1: string, time2: string): number => {
   if (!time1 || !time2) return 0
-  
+
   const [hours1, minutes1] = time1.split(":").map(Number)
   const [hours2, minutes2] = time2.split(":").map(Number)
-  
+
   let diffHours = hours2 - hours1
   let diffMinutes = minutes2 - minutes1
-  
+
   if (diffMinutes < 0) {
     diffHours -= 1
     diffMinutes += 60
   }
-  
+
   if (diffHours < 0) {
     diffHours += 24
   }
-  
+
   return diffHours + diffMinutes / 60
 }
 
 // Helper function to automatically calculate upload times with 2-hour intervals
 const calculateUploadTimes = (firstTime: string, count: number): string[] => {
   if (!firstTime || count <= 0) return []
-  
+
   const times: string[] = []
   for (let i = 0; i < count; i++) {
     const calculatedTime = addHoursToTime(firstTime, i * TIKTOK_MIN_INTERVAL_HOURS)
     times.push(calculatedTime)
   }
-  
+
   return times
 }
 
@@ -163,28 +163,28 @@ const validateAndAdjustUploadTimes = (times: string[], uploadsPerDay: number): s
   if (uploadsPerDay <= 1) {
     return times // No restrictions for 1 upload per day
   }
-  
+
   if (uploadsPerDay > TIKTOK_MAX_UPLOADS_PER_DAY) {
     // Limit to maximum allowed uploads
     return times.slice(0, TIKTOK_MAX_UPLOADS_PER_DAY)
   }
-  
+
   const validTimes = times.filter(time => time && time.match(/^\d{2}:\d{2}$/))
-  
+
   if (validTimes.length === 0) {
     // If no valid times, generate default times with 2-hour intervals starting at 9 AM
     return calculateUploadTimes("09:00", uploadsPerDay)
   }
-  
+
   // If first time is set, calculate other times automatically
   if (validTimes.length === 1) {
     return calculateUploadTimes(validTimes[0], uploadsPerDay)
   }
-  
+
   // Check if times meet minimum interval requirements
   const sortedTimes = [...validTimes].sort()
   let needsAdjustment = false
-  
+
   for (let i = 1; i < sortedTimes.length; i++) {
     const interval = getTimeDifferenceInHours(sortedTimes[i - 1], sortedTimes[i])
     if (interval < TIKTOK_MIN_INTERVAL_HOURS) {
@@ -192,19 +192,19 @@ const validateAndAdjustUploadTimes = (times: string[], uploadsPerDay: number): s
       break
     }
   }
-  
+
   if (needsAdjustment) {
     // Adjust times to maintain minimum intervals starting from the first valid time
     const adjustedTimes: string[] = []
     let baseTime = sortedTimes[0] || "09:00"
-    
+
     for (let i = 0; i < uploadsPerDay; i++) {
       adjustedTimes.push(addHoursToTime(baseTime, i * TIKTOK_MIN_INTERVAL_HOURS))
     }
-    
+
     return adjustedTimes
   }
-  
+
   return validTimes
 }
 
@@ -257,7 +257,7 @@ export default function CampaignPage() {
 
   // Add state for Hooks modal
   const [isHooksModalOpen, setIsHooksModalOpen] = useState<boolean>(false)
-  const [hooks, setHooks] = useState<(string | {id: number, text: string, created_at: string, source: string})[]>([
+  const [hooks, setHooks] = useState<(string | { id: number, text: string, created_at: string, source: string })[]>([
     "bruh i just found out how to actually sleep through the night without waking up every hour",
     "oops am i the only one who didn't know how to get a good night's sleep until now?",
     "ofc i just found the secret to actually getting quality sleep after struggling for years",
@@ -332,6 +332,8 @@ export default function CampaignPage() {
       }
 
       const data = await res.json()
+
+      console.log(data);
       setCampaign(data)
       setCampaignName(data.name || "")
 
@@ -449,7 +451,7 @@ export default function CampaignPage() {
   }, [])
 
   useEffect(() => {
-    
+
     if (isEditModalOpen && !initializedRef.current) {
       const campaignInterval = campaign.next_video_interval
       if (Array.isArray(campaignInterval) && campaignInterval.length > 0) {
@@ -489,7 +491,7 @@ export default function CampaignPage() {
       for (let i = 0; i < newCount; i++) {
         newTimesArray[i] = currentTimes[i] || ""
       }
-      
+
       // Apply TikTok rate limiting logic
       const validatedTimes = validateAndAdjustUploadTimes(newTimesArray, newCount)
       return validatedTimes
@@ -588,14 +590,14 @@ export default function CampaignPage() {
     try {
       const jwtToken = localStorage.getItem("jwtToken") || ""
       const uploadsCount = Number.parseInt(uploadsPerDay, 10) || 1
-      
+
       // Apply TikTok rate limiting validation before saving
       const validatedUploadTimes = validateAndAdjustUploadTimes(uploadTimes, uploadsCount)
       const validUploadTimes = validatedUploadTimes.filter((time) => time && time.match(/^\d{2}:\d{2}$/))
 
       // Check if validation changed the times (indicating rate limit violations)
       const timesChanged = JSON.stringify(validUploadTimes) !== JSON.stringify(uploadTimes.filter((time) => time && time.match(/^\d{2}:\d{2}$/)))
-      
+
       if (timesChanged && uploadsCount > 1) {
         // Update the UI to show the adjusted times
         setUploadTimes(validatedUploadTimes)
@@ -717,14 +719,14 @@ export default function CampaignPage() {
       setIsDeleteModalOpen(false)
     }
   }
-  
+
   const handleAccountChange = async (accountId: string) => {
     setSelectedAccount(accountId)
     try {
       const userRaw = localStorage.getItem("user")
       const tokenUser = userRaw ? JSON.parse(userRaw) : {}
       const jwtToken = localStorage.getItem("jwtToken") || ""
-      
+
       // Update the user's selected account
       await fetch(`${baseUrl}/update-selected-account/`, {
         method: "POST",
@@ -737,7 +739,7 @@ export default function CampaignPage() {
           tiktok_account_id: accountId,
         }),
       })
-      
+
       // Update the campaign's selected account for video publishing
       await fetch(`${baseUrl}/update-campaign/${campaign.id}/`, {
         method: "PATCH",
@@ -749,11 +751,11 @@ export default function CampaignPage() {
           selected_tiktok_account_id: accountId,
         }),
       })
-      
+
       // Update user in localStorage
       tokenUser.user.selected_tiktok_account = accountId
       localStorage.setItem("user", JSON.stringify(tokenUser))
-      
+
       console.log(`Campaign ${campaign.id} updated to use TikTok account ${accountId}`)
     } catch (error) {
       console.error("Error updating selected account:", error)
@@ -763,10 +765,10 @@ export default function CampaignPage() {
   const handleTiktokAPiType = async () => {
     try {
       const jwtToken = localStorage.getItem("jwtToken") || "";
-  
+
       // Compute the new api_type (toggle)
       const newApiType = !publishNow;
-  
+
       // Update backend
       await fetch(`${baseUrl}/update-campaign/${campaign.id}/`, {
         method: "PATCH",
@@ -778,23 +780,23 @@ export default function CampaignPage() {
           api_type: newApiType,
         }),
       });
-  
+
       const selectedCampaignRaw = localStorage.getItem("selectedCampaign");
       if (selectedCampaignRaw) {
         const selectedCampaign = JSON.parse(selectedCampaignRaw);
-  
+
         if (selectedCampaign.id === campaign.id) {
           selectedCampaign.api_type = newApiType;
           localStorage.setItem("selectedCampaign", JSON.stringify(selectedCampaign));
         }
       }
-  
+
       console.log("api_type updated to:", newApiType);
     } catch (error) {
       console.error("Error updating selected account:", error);
     }
   };
-  
+
 
   useEffect(() => {
     const fetchAccounts = async () => {
@@ -813,7 +815,7 @@ export default function CampaignPage() {
         if (!res.ok) throw new Error("Failed to fetch TikTok accounts")
         const data = await res.json()
         setConnectedAccounts(Array.isArray(data.accounts) ? data.accounts : [])
-        
+
         // Set selected account based on campaign's selected_tiktok_account
         if (campaign?.selected_tiktok_account) {
           setSelectedAccount(campaign.selected_tiktok_account.toString())
@@ -858,42 +860,42 @@ export default function CampaignPage() {
 
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
       const data = await res.json()
-      
+
       // Set uploaded videos with selection status
       setUploadedVideos(data.uploaded_videos?.videos || [])
-      
+
       // Set UGC videos with selection status  
       setAiAvatars(data.ugc_videos?.videos || [])
-      
+
       // Set default avatars with selection status
       setDefaultAvatars(data.default_avatars?.avatars || [])
-      
+
       // Pre-select videos based on API response
       const preSelectedVideos = new Set<string>()
-      
+
       // Add selected uploaded videos
       data.uploaded_videos?.videos?.forEach((video: UploadedVideo) => {
         if (video.selected) {
           preSelectedVideos.add(`uploaded-${video.id}`)
         }
       })
-      
+
       // Add selected UGC videos
       data.ugc_videos?.videos?.forEach((video: AIAvatar) => {
         if (video.selected) {
           preSelectedVideos.add(`ugc-${video.id}`)
         }
       })
-      
+
       // Add selected default avatars
       data.default_avatars?.avatars?.forEach((avatar: DefaultAvatar) => {
         if (avatar.selected) {
           preSelectedVideos.add(`default-${avatar.id}`)
         }
       })
-      
+
       setSelectedVideos(preSelectedVideos)
-      
+
     } catch (err) {
       console.error("Error fetching campaign videos", err)
       setUploadedVideos([])
@@ -936,7 +938,7 @@ export default function CampaignPage() {
     ugcPollingIntervalRef.current = setInterval(async () => {
       try {
         const updatedCampaign = await fetchCampaign(currentPage)
-        
+
         // Check if campaign has a video URL (generation completed)
         if (updatedCampaign && updatedCampaign.url) {
           setUgcGenerating(false)
@@ -970,20 +972,20 @@ export default function CampaignPage() {
       setUgcSaving(true)
       const jwtToken = localStorage.getItem("jwtToken")
       const selectedVideosArray = Array.from(selectedVideos)
-      
+
       // Separate videos by type based on prefixed IDs
       const ugcVideoIds = aiAvatars
         .filter(video => selectedVideosArray.includes(`ugc-${video.id}`))
         .map(video => video.id)
-      
+
       const uploadedVideoIds = uploadedVideos
         .filter(video => selectedVideosArray.includes(`uploaded-${video.id}`))
         .map(video => video.id)
-      
+
       const defaultAvatarIds = defaultAvatars
         .filter(avatar => selectedVideosArray.includes(`default-${avatar.id}`))
         .map(avatar => avatar.id)
-      
+
       // Save all selected videos in a single API call
       const res = await fetch(`${baseUrl}/update-uploaded-video-campaign/${campaign.id}/`, {
         method: "PATCH",
@@ -1005,12 +1007,12 @@ export default function CampaignPage() {
       const responseData = await res.json()
       console.log("Campaign videos saved successfully:", responseData.message)
       console.log("Updated video arrays:", responseData.updated_video_arrays)
-      
+
       // Check if the update was successful
       if (responseData.status === "updated") {
         // Close modal since update was successful
         setIsUGCModalOpen(false)
-        
+
         // Refresh campaign data to reflect changes
         await fetchCampaign(currentPage)
       } else {
@@ -1018,7 +1020,7 @@ export default function CampaignPage() {
         console.log("Unexpected response status:", responseData.status)
         setIsUGCModalOpen(false)
       }
-      
+
     } catch (err) {
       console.error("Error saving campaign videos:", err)
       setUgcSaving(false)
@@ -1042,22 +1044,22 @@ export default function CampaignPage() {
 
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`)
       const data = await res.json()
-      
+
       // Set demo videos with selection status
       setProductDemos(data.demo_videos?.videos || [])
-      
+
       // Pre-select demos based on API response
       const preSelectedDemos = new Set<string>()
-      
+
       // Add selected demo videos
       data.demo_videos?.videos?.forEach((demo: ProductDemo) => {
         if (demo.selected) {
           preSelectedDemos.add(demo.id.toString())
         }
       })
-      
+
       setSelectedDemos(preSelectedDemos)
-      
+
     } catch (err) {
       console.error("Error fetching campaign demo videos", err)
       setProductDemos([])
@@ -1097,7 +1099,7 @@ export default function CampaignPage() {
     demoPollingIntervalRef.current = setInterval(async () => {
       try {
         const updatedCampaign = await fetchCampaign(currentPage)
-        
+
         // Check if campaign has a video URL (generation completed)
         if (updatedCampaign && updatedCampaign.url) {
           setDemosGenerating(false)
@@ -1131,7 +1133,7 @@ export default function CampaignPage() {
       setDemosSaving(true)
       const jwtToken = localStorage.getItem("jwtToken")
       const selectedDemoArray = Array.from(selectedDemos).map(id => parseInt(id))
-      
+
       // Save all selected demos in a single API call
       const res = await fetch(`${baseUrl}/update-demo-campaign/${campaign.id}/`, {
         method: "PATCH",
@@ -1150,31 +1152,31 @@ export default function CampaignPage() {
 
       const responseData = await res.json()
       console.log("Demo videos response:", responseData.message)
-      
+
       if (responseData.status === "processing") {
         console.log("Demo video processing started with task ID:", responseData.task_id)
         console.log("Updated demo video arrays:", responseData.updated_video_arrays)
-        
+
         // Show generating state and close modal
         setDemosGenerating(true)
         setIsDemosModalOpen(false)
-        
+
         // Start polling for campaign status updates
         startDemoGenerationPolling()
-        
+
       } else if (responseData.status === "updated") {
         console.log("Demo videos updated successfully:", responseData.updated_video_arrays)
-        
+
         // Close modal since update was successful
         setIsDemosModalOpen(false)
-        
+
       } else if (responseData.status === "no_change") {
         console.log("Demo videos already used in campaign:", responseData.demo_video_ids)
-        
+
         // Close modal without generating state since no processing needed
         setIsDemosModalOpen(false)
       }
-      
+
     } catch (err) {
       console.error("Error saving demo videos:", err)
       setDemosSaving(false)
@@ -1235,10 +1237,10 @@ export default function CampaignPage() {
   const handleSaveHooks = async () => {
     try {
       const jwtToken = localStorage.getItem("jwtToken")
-      
+
       // Convert hooks to strings for API
       const hookTexts = hooks.map(hook => typeof hook === 'string' ? hook : hook.text)
-      
+
       const res = await fetch(`${baseUrl}/update-campaign-hooks/${campaign.id}/`, {
         method: "POST",
         headers: {
@@ -1258,7 +1260,7 @@ export default function CampaignPage() {
       const responseData = await res.json()
       console.log("Campaign hooks saved successfully:", responseData.message)
       console.log("Total hooks:", responseData.total_hooks)
-      
+
       setIsHooksModalOpen(false)
     } catch (err) {
       console.error("Error saving hooks:", err)
@@ -1307,7 +1309,7 @@ export default function CampaignPage() {
 
   const handleDeleteCaption = async (index: number) => {
     const captionToDelete = captions[index]
-    
+
     try {
       const jwtToken = localStorage.getItem("jwtToken")
       const res = await fetch(`${baseUrl}/delete-campaign-caption/${campaign.id}/`, {
@@ -1337,7 +1339,7 @@ export default function CampaignPage() {
   const handleSaveCaptions = async () => {
     try {
       const jwtToken = localStorage.getItem("jwtToken")
-      
+
       // Save each caption individually using the API format
       for (const caption of captions) {
         const res = await fetch(`${baseUrl}/update-campaign-caption/${campaign.id}/`, {
@@ -1355,7 +1357,7 @@ export default function CampaignPage() {
           throw new Error(`Failed to save caption: ${res.status}`)
         }
       }
-      
+
       console.log("Captions saved successfully:", captions)
       setIsCaptionsModalOpen(false)
     } catch (err) {
@@ -1401,44 +1403,44 @@ export default function CampaignPage() {
       }
 
       const data = await response.json()
-      
+
       // Set TikTok sounds with selection status
       setTiktokSounds(data.tiktok_sounds?.sounds || [])
-      
+
       // Set user audio files with selection status
       setUserAudioFiles(data.user_audios?.audios || [])
-      
+
       // Auto-select previously selected sounds
       const selectedSoundIds = new Set<string>()
       const selectedSoundNames = new Set<string>()
-      
+
       // Add selected TikTok sound IDs
       if (data.selected_sound_ids?.tiktok_sound_ids) {
         data.selected_sound_ids.tiktok_sound_ids.forEach((id: number) => {
           selectedSoundIds.add(`tiktok-${id}`)
         })
       }
-      
+
       // Add selected user audio IDs
       if (data.selected_sound_ids?.user_audio_ids) {
         data.selected_sound_ids.user_audio_ids.forEach((id: number) => {
           selectedSoundIds.add(`server-${id}`)
         })
       }
-      
+
       // Add sound names for selected items
       data.tiktok_sounds?.sounds?.forEach((sound: any) => {
         if (sound.selected) {
           selectedSoundNames.add(sound.name)
         }
       })
-      
+
       data.user_audios?.audios?.forEach((audio: any) => {
         if (audio.selected) {
           selectedSoundNames.add(audio.name)
         }
       })
-      
+
       // Preserve any existing selections that might have been made by the user
       setSelectedSounds(prev => {
         const newSet = new Set(selectedSoundIds)
@@ -1450,7 +1452,7 @@ export default function CampaignPage() {
         })
         return newSet
       })
-      
+
       setSelectedSoundNames(prev => {
         const newSet = new Set(selectedSoundNames)
         // Keep any existing selections that are not in the API response
@@ -1461,14 +1463,14 @@ export default function CampaignPage() {
         })
         return newSet
       })
-      
+
       console.log("Fetched campaign sounds and set selections:", {
         tiktokSounds: data.tiktok_sounds?.sounds?.length || 0,
         userAudios: data.user_audios?.audios?.length || 0,
         selectedIds: Array.from(selectedSoundIds),
         selectedNames: Array.from(selectedSoundNames)
       })
-      
+
     } catch (error) {
       console.error("Error fetching campaign sounds:", error)
       // Fallback to original behavior if API fails
@@ -1483,7 +1485,7 @@ export default function CampaignPage() {
     const files = event.target.files
     if (files && files.length > 0) {
       const file = files[0]
-      
+
       // Check if file is an audio file
       if (!file.type.startsWith('audio/')) {
         console.error('Please select an audio file')
@@ -1506,7 +1508,7 @@ export default function CampaignPage() {
         const userRaw = localStorage.getItem("user")
         const tokenUser = userRaw ? JSON.parse(userRaw) : {}
         const jwtToken = localStorage.getItem("jwtToken") || ""
-        
+
         const formData = new FormData()
         formData.append('email', tokenUser?.user?.email || '')
         formData.append('name', file.name)
@@ -1522,25 +1524,25 @@ export default function CampaignPage() {
 
         if (response.ok) {
           const data = await response.json()
-          
+
           // Remove the uploaded file from uploadedSounds since it will be in userAudioFiles
           setUploadedSounds(prev => prev.filter(sound => sound.id !== tempId))
-          
+
           // Refresh the user audio files list from server
           await fetchUserAudioFiles()
-          
+
           console.log('Audio file uploaded successfully!')
         } else {
           const errorData = await response.json()
           console.error("Failed to upload audio:", errorData)
-          
+
           // Remove the failed upload
           setUploadedSounds(prev => prev.filter(sound => sound.id !== tempId))
           console.error(errorData.error || 'Failed to upload audio file')
         }
       } catch (error) {
         console.error("Error uploading audio:", error)
-        
+
         // Remove the failed upload
         setUploadedSounds(prev => prev.filter(sound => sound.id !== tempId))
         console.error('Network error occurred while uploading')
@@ -1552,12 +1554,12 @@ export default function CampaignPage() {
     // Check if deleting a server-side audio file
     if (soundId.startsWith('server-')) {
       const audioId = soundId.replace('server-', '')
-      
+
       try {
         const userRaw = localStorage.getItem("user")
         const tokenUser = userRaw ? JSON.parse(userRaw) : {}
         const jwtToken = localStorage.getItem("jwtToken") || ""
-        
+
         const response = await fetch(`${baseUrl}/delete/${audioId}/`, {
           method: "DELETE",
           headers: {
@@ -1568,7 +1570,7 @@ export default function CampaignPage() {
 
         if (response.ok) {
           const data = await response.json()
-          
+
           // Clear selection if the deleted file was selected
           if (selectedSounds.has(soundId)) {
             setSelectedSounds(prev => {
@@ -1582,10 +1584,10 @@ export default function CampaignPage() {
               return newSet
             })
           }
-          
+
           // Refresh the user audio files list from server
           await fetchUserAudioFiles()
-          
+
           console.log('Audio file deleted successfully!')
         } else {
           const errorData = await response.json()
@@ -1599,21 +1601,21 @@ export default function CampaignPage() {
     } else {
       // Handle local uploaded sounds (existing functionality)
       setUploadedSounds(prev => prev.filter(sound => sound.id !== soundId))
-      
-                // Clear selection if the deleted file was selected
-          if (selectedSounds.has(soundId)) {
-            setSelectedSounds(prev => {
-              const newSet = new Set(prev)
-              newSet.delete(soundId)
-              return newSet
-            })
-            setSelectedSoundNames(prev => {
-              const newSet = new Set(prev)
-              // Remove the name if it exists
-              return newSet
-            })
-          }
-      
+
+      // Clear selection if the deleted file was selected
+      if (selectedSounds.has(soundId)) {
+        setSelectedSounds(prev => {
+          const newSet = new Set(prev)
+          newSet.delete(soundId)
+          return newSet
+        })
+        setSelectedSoundNames(prev => {
+          const newSet = new Set(prev)
+          // Remove the name if it exists
+          return newSet
+        })
+      }
+
       console.log('Audio file deleted successfully!')
     }
   }
@@ -1633,12 +1635,12 @@ export default function CampaignPage() {
     if (editingSoundId && editingSoundId.startsWith('server-')) {
       const audioId = editingSoundId.replace('server-', '')
       setIsUpdatingAudio(editingSoundId)
-      
+
       try {
         const userRaw = localStorage.getItem("user")
         const tokenUser = userRaw ? JSON.parse(userRaw) : {}
         const jwtToken = localStorage.getItem("jwtToken") || ""
-        
+
         const response = await fetch(`${baseUrl}/update/${audioId}/`, {
           method: "PUT",
           headers: {
@@ -1652,7 +1654,7 @@ export default function CampaignPage() {
 
         if (response.ok) {
           const data = await response.json()
-          
+
           // Update selected sound name if it's the same file
           if (selectedSounds.has(editingSoundId)) {
             setSelectedSoundNames(prev => {
@@ -1661,15 +1663,15 @@ export default function CampaignPage() {
               return newSet
             })
           }
-          
+
           // Clear editing state immediately
           setEditingSoundId(null)
           setEditingSoundName("")
           setIsUpdatingAudio(null)
-          
+
           // Refresh the user audio files list from server
           await fetchUserAudioFiles()
-          
+
           // Show success notification
           console.log('Audio name updated successfully!')
         } else {
@@ -1685,12 +1687,12 @@ export default function CampaignPage() {
       }
     } else {
       // Handle local uploaded sounds (existing functionality)
-      setUploadedSounds(prev => prev.map(sound => 
-        sound.id === editingSoundId 
+      setUploadedSounds(prev => prev.map(sound =>
+        sound.id === editingSoundId
           ? { ...sound, name: editingSoundName.trim() }
           : sound
       ))
-      
+
       setEditingSoundId(null)
       setEditingSoundName("")
       console.log('Audio name updated successfully!')
@@ -1715,12 +1717,12 @@ export default function CampaignPage() {
       }
 
       let audio = audioElements[soundId]
-      
+
       if (!audio) {
         audio = new Audio(`${baseUrl}/${audioUrl}`)
         audio.loop = true // Enable repeat playback
         audio.preload = 'metadata'
-        
+
         // Store the audio element
         setAudioElements(prev => ({
           ...prev,
@@ -1765,7 +1767,7 @@ export default function CampaignPage() {
       const userRaw = localStorage.getItem("user")
       const tokenUser = userRaw ? JSON.parse(userRaw) : {}
       const jwtToken = localStorage.getItem("jwtToken") || ""
-      
+
       const response = await fetch(`${baseUrl}/get-user-audio-files/`, {
         method: "GET",
         headers: {
@@ -1796,7 +1798,7 @@ export default function CampaignPage() {
       const userRaw = localStorage.getItem("user")
       const tokenUser = userRaw ? JSON.parse(userRaw) : {}
       const jwtToken = localStorage.getItem("jwtToken") || ""
-      
+
       const response = await fetch(`${baseUrl}/get-tiktok-sounds/`, {
         method: "GET",
         headers: {
@@ -1906,6 +1908,9 @@ export default function CampaignPage() {
                 const responseData = await res.json()
                 localStorage.setItem("selectedCampaign", JSON.stringify(responseData))
 
+
+                console.log(responseData);
+
                 setCampaign(responseData)
               } catch (err) {
                 console.error(`Failed to ${action} campaign:`, err)
@@ -1938,11 +1943,11 @@ export default function CampaignPage() {
 
             const intervalsWithTime = Array.isArray(campaign.next_video_interval)
               ? campaign.next_video_interval.map((interval: string) => {
-                  const [hours, minutes] = interval.split(":").map(Number)
-                  const date = new Date()
-                  date.setHours(hours, minutes, 0, 0)
-                  return date
-                })
+                const [hours, minutes] = interval.split(":").map(Number)
+                const date = new Date()
+                date.setHours(hours, minutes, 0, 0)
+                return date
+              })
               : []
 
             const nearestIndex = intervalsWithTime.reduce(
@@ -1959,62 +1964,61 @@ export default function CampaignPage() {
 
             return Array.isArray(campaign.next_video_interval)
               ? campaign.next_video_interval.map((interval: string, index: number) => {
-                  const time = new Date(`1970-01-01T${interval}:00`)
-                  const formattedTime = time.toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    hour12: true,
-                  })
-
-                  const isNearest = index === nearestIndex
-
-                  return (
-                    <button
-                      key={index}
-                      className={`text-sm border px-3 py-1 rounded-md mr-2 mb-2 ${
-                        isNearest ? "bg-blue-300 bg-opacity-50" : ""
-                      }`}
-                    >
-                      {formattedTime}
-                    </button>
-                  )
+                const time = new Date(`1970-01-01T${interval}:00`)
+                const formattedTime = time.toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: true,
                 })
+
+                const isNearest = index === nearestIndex
+
+                return (
+                  <button
+                    key={index}
+                    className={`text-sm border px-3 py-1 rounded-md mr-2 mb-2 ${isNearest ? "bg-blue-300 bg-opacity-50" : ""
+                      }`}
+                  >
+                    {formattedTime}
+                  </button>
+                )
+              })
               : null
           })()}
         </Card>
 
         <Card className="p-6">
-        <div className="w-full text-center mb-8">
-          <h1 className="text-sm font-bold mb-2">Choose Tiktok Campaign Publish type </h1>
-         
+          <div className="w-full text-center mb-8">
+            <h1 className="text-sm font-bold mb-2">Choose Tiktok Campaign Publish type </h1>
+
             <div className="flex flex-col gap-3 p-4 w-128 rounded-2xl border border-gray-200 shadow-sm bg-white">
-            <div className="flex items-center justify-between">
-              <span className="text-base font-semibold text-gray-900">
-                Publish Immediately
-              </span>
-              <Switch
-                checked={publishNow}
-                onCheckedChange={setPublishNow}
-                className="data-[state=checked]:bg-blue-600"
-                onClick={handleTiktokAPiType}
-              />
+              <div className="flex items-center justify-between">
+                <span className="text-base font-semibold text-gray-900">
+                  Publish Immediately
+                </span>
+                <Switch
+                  checked={publishNow}
+                  onCheckedChange={setPublishNow}
+                  className="data-[state=checked]:bg-blue-600"
+                  onClick={handleTiktokAPiType}
+                />
+              </div>
+
+              {/* Description */}
+              {publishNow ? (
+                <Label className="text-sm text-start font-medium text-blue-600">
+                  Will publish directly to TikTok Feed
+                </Label>
+              ) : (
+                <Label className="text-sm text-start font-medium text-orange-600">
+                  Will save as a Draft in TikTok
+                </Label>
+              )}
             </div>
 
-            {/* Description */}
-            {publishNow ? (
-              <Label className="text-sm text-start font-medium text-blue-600">
-                Will publish directly to TikTok Feed
-              </Label>
-            ) : (
-              <Label className="text-sm text-start font-medium text-orange-600">
-                Will save as a Draft in TikTok
-              </Label>
-            )}
-            </div>
 
-
-          {error && <div className="bg-destructive/15 text-destructive p-4 rounded-md mb-6 w-full max-w-xl mx-auto">{error}</div>}
-        </div>
+            {error && <div className="bg-destructive/15 text-destructive p-4 rounded-md mb-6 w-full max-w-xl mx-auto">{error}</div>}
+          </div>
           <h3 className="text-lg font-semibold mb-4">Auto-publishing</h3>
           <RadioGroup value={selectedAccount} onValueChange={handleAccountChange} className="space-y-3">
             <div className="flex items-center space-x-2">
@@ -2044,7 +2048,7 @@ export default function CampaignPage() {
       <div className="mt-8">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-semibold">Videos</h2>
-          
+
           {/* Pagination - Top Right */}
           {campaign?.generated_videos && campaign.generated_videos.length > 0 && totalPages > 1 && (
             <div className="flex items-center gap-3">
@@ -2052,7 +2056,7 @@ export default function CampaignPage() {
               <div className="text-sm text-gray-500">
                 Showing {((currentPage - 1) * pageSize) + 1} to {Math.min(currentPage * pageSize, totalVideos)} of {totalVideos} videos
               </div>
-              
+
               {/* Pagination Controls */}
               <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-lg p-1 shadow-sm">
                 <Button
@@ -2066,7 +2070,7 @@ export default function CampaignPage() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                   </svg>
                 </Button>
-                
+
                 <div className="flex items-center gap-1">
                   {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
                     let pageNum: number
@@ -2079,25 +2083,24 @@ export default function CampaignPage() {
                     } else {
                       pageNum = currentPage - 2 + i
                     }
-                    
+
                     return (
                       <Button
                         key={pageNum}
                         variant={currentPage === pageNum ? "default" : "ghost"}
                         size="sm"
                         onClick={() => handlePageChange(pageNum)}
-                        className={`h-8 w-8 p-0 text-sm font-medium ${
-                          currentPage === pageNum 
-                            ? "bg-blue-600 text-white hover:bg-blue-700" 
+                        className={`h-8 w-8 p-0 text-sm font-medium ${currentPage === pageNum
+                            ? "bg-blue-600 text-white hover:bg-blue-700"
                             : "hover:bg-gray-100"
-                        }`}
+                          }`}
                       >
                         {pageNum}
                       </Button>
                     )
                   })}
                 </div>
-                
+
                 <Button
                   variant="ghost"
                   size="sm"
@@ -2113,14 +2116,14 @@ export default function CampaignPage() {
             </div>
           )}
         </div>
-        
+
         {isLoading ? (
           <div className="text-center py-8">Loading videos...</div>
         ) : error ? (
           <div className="text-center py-8 text-red-500">{error}</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {campaign?.status === "PENDING" || demosGenerating || ugcGenerating ? (
+            {/* {campaign?.status === "PENDING" || demosGenerating || ugcGenerating ? (
               <Card className="overflow-hidden">
                 <div className="relative aspect-[9/16] bg-gray-100 flex items-center justify-center">
                   <div className="text-center p-4">
@@ -2150,15 +2153,17 @@ export default function CampaignPage() {
                   </div>
                 </div>
               </Card>
-            ) : campaign?.generated_videos && campaign.generated_videos.length > 0 ? (
+            ) : */}
+            
+            {campaign?.generated_videos && campaign.generated_videos.length > 0 ? (
               campaign.generated_videos
                 .filter(video => video.status === "SUCCEEDED")
                 .map((video, index) => (
                   <Card key={video.id} className="overflow-hidden">
                     <div className="relative aspect-[9/16] bg-gray-100">
-                      <video 
-                        src={video.url} 
-                        controls 
+                      <video
+                        src={video.url}
+                        controls
                         className="w-full h-full object-cover"
                         preload="metadata"
                       />
@@ -2189,7 +2194,7 @@ export default function CampaignPage() {
           </DialogHeader>
           <div className="space-y-6 py-4">
             <p className="text-sm text-gray-500">Set how often you want the automation to run.</p>
-            
+
 
 
             <div className="space-y-2">
@@ -2226,7 +2231,7 @@ export default function CampaignPage() {
                         onChange={(e) => {
                           const newTimes = [...uploadTimes]
                           newTimes[index] = e.target.value
-                          
+
                           // Apply TikTok rate limiting when user changes a time
                           const uploadsCount = Number.parseInt(uploadsPerDay, 10) || 1
                           if (uploadsCount > 1) {
@@ -2307,7 +2312,7 @@ export default function CampaignPage() {
               {selectedVideos.size} selected
             </span>
           </DialogHeader>
-          
+
           <Tabs defaultValue="uploaded-videos" className="w-full">
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="uploaded-videos">
@@ -2335,7 +2340,7 @@ export default function CampaignPage() {
                 )}
               </TabsTrigger>
             </TabsList>
-            
+
             <TabsContent value="uploaded-videos" className="mt-4">
               <div className="max-h-96 overflow-y-auto">
                 {ugcLoading ? (
@@ -2351,11 +2356,10 @@ export default function CampaignPage() {
                     {uploadedVideos.map((video) => (
                       <div key={video.id} className="relative group cursor-pointer">
                         <div
-                          className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${
-                            selectedVideos.has(`uploaded-${video.id}`)
+                          className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${selectedVideos.has(`uploaded-${video.id}`)
                               ? "border-blue-500 bg-blue-50"
                               : "border-gray-200 hover:border-gray-300"
-                          }`}
+                            }`}
                           onClick={() => handleVideoSelect(video.id.toString(), 'uploaded')}
                         >
                           <video
@@ -2377,7 +2381,7 @@ export default function CampaignPage() {
                 )}
               </div>
             </TabsContent>
-            
+
             <TabsContent value="custom-avatars" className="mt-4">
               <div className="max-h-96 overflow-y-auto">
                 {ugcLoading ? (
@@ -2393,11 +2397,10 @@ export default function CampaignPage() {
                     {aiAvatars.map((avatar) => (
                       <div key={avatar.id} className="relative group cursor-pointer">
                         <div
-                          className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${
-                            selectedVideos.has(`ugc-${avatar.id}`)
+                          className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${selectedVideos.has(`ugc-${avatar.id}`)
                               ? "border-blue-500 bg-blue-50"
                               : "border-gray-200 hover:border-gray-300"
-                          }`}
+                            }`}
                           onClick={() => handleVideoSelect(avatar.id.toString(), 'ugc')}
                         >
                           <video
@@ -2419,7 +2422,7 @@ export default function CampaignPage() {
                 )}
               </div>
             </TabsContent>
-            
+
             <TabsContent value="default-ugc" className="mt-4">
               <div className="max-h-96 overflow-y-auto">
                 {ugcLoading ? (
@@ -2435,11 +2438,10 @@ export default function CampaignPage() {
                     {defaultAvatars.map((avatar) => (
                       <div key={avatar.id} className="relative group cursor-pointer">
                         <div
-                          className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${
-                            selectedVideos.has(`default-${avatar.id}`)
+                          className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${selectedVideos.has(`default-${avatar.id}`)
                               ? "border-blue-500 bg-blue-50"
                               : "border-gray-200 hover:border-gray-300"
-                          }`}
+                            }`}
                           onClick={() => handleVideoSelect(avatar.id.toString(), 'default')}
                         >
                           <video
@@ -2462,7 +2464,7 @@ export default function CampaignPage() {
               </div>
             </TabsContent>
           </Tabs>
-          
+
           <DialogFooter className="flex justify-end gap-3 mt-6">
             <Button variant="outline" onClick={() => setIsUGCModalOpen(false)} disabled={ugcSaving}>
               Cancel
@@ -2480,12 +2482,12 @@ export default function CampaignPage() {
           <DialogHeader>
             <DialogTitle>Edit Hooks</DialogTitle>
           </DialogHeader>
-          
+
           <div className="py-4">
             <p className="text-sm text-gray-600 mb-6">
               Your automation campaign will cycle through these hooks, choosing a random hook every time a video is generated.
             </p>
-            
+
             <div className="flex gap-2 mb-6">
               <Input
                 placeholder="Add a new hook..."
@@ -2498,7 +2500,7 @@ export default function CampaignPage() {
                 Add Hook
               </Button>
             </div>
-            
+
             <div className="max-h-80 overflow-y-auto space-y-3">
               {hooks.map((hook, index) => (
                 <div
@@ -2519,12 +2521,12 @@ export default function CampaignPage() {
                 </div>
               ))}
             </div>
-            
+
             <div className="mt-6 text-sm text-gray-500">
               {hooks.length} hooks
             </div>
           </div>
-          
+
           <DialogFooter className="flex justify-end gap-3">
             <Button variant="outline" onClick={() => setIsHooksModalOpen(false)}>
               Cancel
@@ -2542,12 +2544,12 @@ export default function CampaignPage() {
           <DialogHeader>
             <DialogTitle>Edit TikTok Captions</DialogTitle>
           </DialogHeader>
-          
+
           <div className="py-4">
             <p className="text-sm text-gray-600 mb-6">
               If you have your campaign setup to automatically post to TikTok, your automation campaign will cycle through these captions, choosing a random caption to use every time a video is published
             </p>
-            
+
             <div className="flex gap-2 mb-6">
               <Input
                 placeholder="Add a new caption..."
@@ -2560,7 +2562,7 @@ export default function CampaignPage() {
                 Add Caption
               </Button>
             </div>
-            
+
             {captions.length === 0 ? (
               <div className="text-center py-12">
                 <h3 className="text-lg font-medium mb-2">No captions available</h3>
@@ -2591,12 +2593,12 @@ export default function CampaignPage() {
                 ))}
               </div>
             )}
-            
+
             <div className="mt-6 text-sm text-gray-500">
               {captions.length} captions
             </div>
           </div>
-          
+
           <DialogFooter className="flex justify-end gap-3">
             <Button variant="outline" onClick={() => setIsCaptionsModalOpen(false)}>
               Cancel
@@ -2617,7 +2619,7 @@ export default function CampaignPage() {
               {selectedDemos.size} selected
             </span>
           </DialogHeader>
-          
+
           <div className="max-h-96 overflow-y-auto">
             {demosLoading ? (
               <div className="flex justify-center items-center h-32">
@@ -2632,11 +2634,10 @@ export default function CampaignPage() {
                 {productDemos.map((demo) => (
                   <div key={demo.id} className="relative group cursor-pointer">
                     <div
-                      className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${
-                        selectedDemos.has(demo.id.toString())
+                      className={`relative aspect-[9/16] rounded-lg overflow-hidden border-2 transition-all ${selectedDemos.has(demo.id.toString())
                           ? "border-blue-500 bg-blue-50"
                           : "border-gray-200 hover:border-gray-300"
-                      }`}
+                        }`}
                       onClick={() => handleDemoSelect(demo.id.toString())}
                     >
                       <video
@@ -2657,7 +2658,7 @@ export default function CampaignPage() {
               </div>
             )}
           </div>
-          
+
           <DialogFooter className="flex justify-end gap-3 mt-6">
             <Button variant="outline" onClick={() => setIsDemosModalOpen(false)} disabled={demosSaving}>
               Cancel
@@ -2688,21 +2689,19 @@ export default function CampaignPage() {
               <div className="flex space-x-1 mb-6">
                 <button
                   onClick={() => setSoundModalTab("templates")}
-                  className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-                    soundModalTab === "templates"
+                  className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${soundModalTab === "templates"
                       ? "bg-gray-100 text-gray-900"
                       : "text-gray-500 hover:text-gray-700"
-                  }`}
+                    }`}
                 >
                   Templates
                 </button>
                 <button
                   onClick={() => setSoundModalTab("uploaded")}
-                  className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-                    soundModalTab === "uploaded"
+                  className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${soundModalTab === "uploaded"
                       ? "bg-gray-100 text-gray-900"
                       : "text-gray-500 hover:text-gray-700"
-                  }`}
+                    }`}
                 >
                   Uploaded Sounds
                 </button>
@@ -2712,16 +2711,16 @@ export default function CampaignPage() {
               {soundModalTab === "templates" ? (
                 <div>
                   <div className="flex justify-between items-center mb-4">
-                    <Button 
-                      variant="outline" 
+                    <Button
+                      variant="outline"
                       size="sm"
                       onClick={() => {
                         const allSoundIds = tiktokSounds.map(sound => `tiktok-${sound.id}`)
                         const allSoundNames = tiktokSounds.map(sound => sound.name)
-                        
+
                         // Check if all sounds are currently selected
                         const allSelected = allSoundIds.every(id => selectedSounds.has(id))
-                        
+
                         if (allSelected) {
                           // If all are selected, deselect all
                           setSelectedSounds(new Set())
@@ -2737,266 +2736,262 @@ export default function CampaignPage() {
                     </Button>
                   </div>
                   <div className="grid grid-cols-4 gap-4 max-h-[400px] overflow-y-auto px-2 py-2">
-                {/* No Sound Option */}
-                <div
-                  className={`relative cursor-pointer rounded-lg overflow-hidden ${
-                    selectedSounds.has("no-sound") ? "ring-2 ring-blue-500" : ""
-                  }`}
-                  onClick={() => {
-                    setSelectedSounds(prev => {
-                      const newSet = new Set(prev)
-                      if (newSet.has("no-sound")) {
-                        newSet.delete("no-sound")
-                      } else {
-                        newSet.add("no-sound")
-                      }
-                      return newSet
-                    })
-                    setSelectedSoundNames(prev => {
-                      const newSet = new Set(prev)
-                      if (newSet.has("No Sound")) {
-                        newSet.delete("No Sound")
-                      } else {
-                        newSet.add("No Sound")
-                      }
-                      return newSet
-                    })
-                  }}
-                >
-                  <div className="aspect-square bg-gray-200 flex items-center justify-center">
-                    <X className="h-8 w-8 text-gray-500" />
-                  </div>
-                  <div className="p-2 text-center">
-                    <p className="text-sm font-medium text-gray-900">No Sound</p>
-                  </div>
-                </div>
-
-                {/* Template Music Options */}
-                {isLoadingTiktokSounds ? (
-                  // Loading skeleton
-                  Array.from({ length: 16 }).map((_, index) => (
-                    <div key={index} className="relative rounded-lg overflow-hidden">
-                      <div className="aspect-square bg-gray-300 animate-pulse"></div>
-                      <div className="p-2 text-center">
-                        <div className="h-4 bg-gray-300 rounded animate-pulse"></div>
-                      </div>
-                    </div>
-                  ))
-                ) : tiktokSounds.length > 0 ? (
-                  tiktokSounds.map((sound) => (
+                    {/* No Sound Option */}
                     <div
-                      key={sound.id}
-                      data-sound-id={sound.id}
-                      className={`relative cursor-pointer rounded-lg overflow-hidden ${
-                        selectedSounds.has(`tiktok-${sound.id}`) ? "ring-2 ring-blue-500 bg-blue-50" : ""
-                      }`}
+                      className={`relative cursor-pointer rounded-lg overflow-hidden ${selectedSounds.has("no-sound") ? "ring-2 ring-blue-500" : ""
+                        }`}
                       onClick={() => {
                         setSelectedSounds(prev => {
                           const newSet = new Set(prev)
-                          if (newSet.has(`tiktok-${sound.id}`)) {
-                            newSet.delete(`tiktok-${sound.id}`)
+                          if (newSet.has("no-sound")) {
+                            newSet.delete("no-sound")
                           } else {
-                            newSet.add(`tiktok-${sound.id}`)
+                            newSet.add("no-sound")
                           }
                           return newSet
                         })
                         setSelectedSoundNames(prev => {
                           const newSet = new Set(prev)
-                          if (newSet.has(sound.name)) {
-                            newSet.delete(sound.name)
+                          if (newSet.has("No Sound")) {
+                            newSet.delete("No Sound")
                           } else {
-                            newSet.add(sound.name)
+                            newSet.add("No Sound")
                           }
                           return newSet
                         })
                       }}
                     >
-                      <div className="aspect-square bg-gray-300 flex items-center justify-center relative group">
-                        <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all duration-200 flex items-center justify-center z-30">
-                          <div className={`transition-opacity duration-200 ${
-                            'opacity-0 group-hover:opacity-100'
-                          }`}>
-                            {isAudioLoader === `tiktok-${sound.id}` ? (
-                              <div className="p-2 bg-black bg-opacity-50 rounded-full">
-                                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div>
-                              </div>
-                            ) : (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  playAudio(`tiktok-${sound.id}`, sound.audio_file)
-                                }}
-                                className="p-2 bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 transition-all duration-200"
-                              >
-                                {currentlyPlaying === `tiktok-${sound.id}` ? (
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    viewBox="0 0 24 24"
-                                    fill="currentColor"
-                                    className="h-6 w-6 text-white"
-                                  >
-                                    <rect x="6" y="4" width="4" height="16" />
-                                    <rect x="14" y="4" width="4" height="16" />
-                                  </svg>
-                                ) : (
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    viewBox="0 0 24 24"
-                                    fill="currentColor"
-                                    className="h-6 w-6 text-white"
-                                  >
-                                    <path d="M8 5v14l11-7z" />
-                                  </svg>
-                                )}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        {sound.image ? (
-                          <div className="relative w-full h-full">
-                            <img 
-                              src={`${baseUrl}/${sound.image}`} 
-                              alt={sound.name}
-                              className="w-full h-full object-cover"
-                              onLoad={() => {
-                                // Ensure play button is visible after image loads
-                                const container = document.querySelector(`[data-sound-id="${sound.id}"]`)
-                                if (container) {
-                                  container.classList.add('image-loaded')
-                                }
-                              }}
-                            />
-                            {currentlyPlaying === `tiktok-${sound.id}` && (
-                              <div className="absolute inset-0 bg-black bg-opacity-30 flex items-center justify-center z-20">
-                                <div className="flex items-center gap-1">
-                                  <div className="w-1 h-4 bg-white rounded-full animate-pulse"></div>
-                                  <div className="w-1 h-6 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.1s' }}></div>
-                                  <div className="w-1 h-4 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
-                                  <div className="w-1 h-8 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.3s' }}></div>
-                                  <div className="w-1 h-4 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="w-12 h-12 bg-gray-400 rounded-full flex items-center justify-center">
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              className="h-6 w-6 text-gray-600"
-                            >
-                              <path d="M9 18V5l12-2v13" />
-                              <circle cx="6" cy="18" r="3" />
-                              <circle cx="18" cy="16" r="3" />
-                            </svg>
-                          </div>
-                        )}
+                      <div className="aspect-square bg-gray-200 flex items-center justify-center">
+                        <X className="h-8 w-8 text-gray-500" />
                       </div>
                       <div className="p-2 text-center">
-                        <p className="text-sm font-medium text-gray-900 truncate">{sound.name}</p>
+                        <p className="text-sm font-medium text-gray-900">No Sound</p>
                       </div>
                     </div>
-                  ))
-                ) : (
-                  // Empty state
-                  <div className="col-span-4 text-center py-8 text-gray-500">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="h-12 w-12 mx-auto mb-3 text-gray-300"
-                    >
-                      <path d="M9 18V5l12-2v13" />
-                      <circle cx="6" cy="18" r="3" />
-                      <circle cx="18" cy="16" r="3" />
-                    </svg>
-                    <p className="text-sm">No TikTok sounds available</p>
-                    <p className="text-xs text-gray-400 mt-1">Sounds will appear here when available</p>
-                  </div>
-                )}
-              </div>
-            </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="flex justify-between items-center mb-4">
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => {
-                      const allSoundIds = [
-                        ...uploadedSounds.map(sound => sound.id),
-                        ...userAudioFiles.map(audio => `server-${audio.id}`)
-                      ]
-                      const allSoundNames = [
-                        ...uploadedSounds.map(sound => sound.name),
-                        ...userAudioFiles.map(audio => audio.name)
-                      ]
-                      
-                      // Check if all sounds are currently selected
-                      const allSelected = allSoundIds.every(id => selectedSounds.has(id))
-                      
-                      if (allSelected) {
-                        // If all are selected, deselect all
-                        setSelectedSounds(new Set())
-                        setSelectedSoundNames(new Set())
-                      } else {
-                        // If not all are selected, select all
-                        setSelectedSounds(new Set(allSoundIds))
-                        setSelectedSoundNames(new Set(allSoundNames))
-                      }
-                    }}
-                  >
-                    {(uploadedSounds.length > 0 || userAudioFiles.length > 0) && 
-                     [...uploadedSounds.map(sound => sound.id), ...userAudioFiles.map(audio => `server-${audio.id}`)]
-                     .every(id => selectedSounds.has(id)) ? "Deselect All" : "Select All"}
-                  </Button>
-                </div>
-                {/* Upload Audio Button */}
-                <div className="relative">
-                  <input
-                    type="file"
-                    accept="audio/*"
-                    onChange={handleAudioUpload}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    id="audio-upload"
-                  />
-                  <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 flex items-center justify-center gap-2">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="h-5 w-5"
-                    >
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                      <polyline points="7,10 12,15 17,10" />
-                      <line x1="12" y1="15" x2="12" y2="3" />
-                    </svg>
-                    Upload audio
-                  </Button>
-                </div>
 
-                {/* Uploaded Sounds List */}
-                <div className="space-y-3 max-h-[500px] overflow-y-auto px-3 py-3">
-                  {/* Currently uploading files */}
-                  {uploadedSounds.map((sound) => (
-                                          <div 
-                        key={sound.id} 
-                        className={`bg-white border border-gray-200 rounded-lg p-4 cursor-pointer ${
-                          selectedSounds.has(sound.id) ? "ring-2 ring-blue-500 bg-blue-50" : ""
-                        }`}
+                    {/* Template Music Options */}
+                    {isLoadingTiktokSounds ? (
+                      // Loading skeleton
+                      Array.from({ length: 16 }).map((_, index) => (
+                        <div key={index} className="relative rounded-lg overflow-hidden">
+                          <div className="aspect-square bg-gray-300 animate-pulse"></div>
+                          <div className="p-2 text-center">
+                            <div className="h-4 bg-gray-300 rounded animate-pulse"></div>
+                          </div>
+                        </div>
+                      ))
+                    ) : tiktokSounds.length > 0 ? (
+                      tiktokSounds.map((sound) => (
+                        <div
+                          key={sound.id}
+                          data-sound-id={sound.id}
+                          className={`relative cursor-pointer rounded-lg overflow-hidden ${selectedSounds.has(`tiktok-${sound.id}`) ? "ring-2 ring-blue-500 bg-blue-50" : ""
+                            }`}
+                          onClick={() => {
+                            setSelectedSounds(prev => {
+                              const newSet = new Set(prev)
+                              if (newSet.has(`tiktok-${sound.id}`)) {
+                                newSet.delete(`tiktok-${sound.id}`)
+                              } else {
+                                newSet.add(`tiktok-${sound.id}`)
+                              }
+                              return newSet
+                            })
+                            setSelectedSoundNames(prev => {
+                              const newSet = new Set(prev)
+                              if (newSet.has(sound.name)) {
+                                newSet.delete(sound.name)
+                              } else {
+                                newSet.add(sound.name)
+                              }
+                              return newSet
+                            })
+                          }}
+                        >
+                          <div className="aspect-square bg-gray-300 flex items-center justify-center relative group">
+                            <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all duration-200 flex items-center justify-center z-30">
+                              <div className={`transition-opacity duration-200 ${'opacity-0 group-hover:opacity-100'
+                                }`}>
+                                {isAudioLoader === `tiktok-${sound.id}` ? (
+                                  <div className="p-2 bg-black bg-opacity-50 rounded-full">
+                                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div>
+                                  </div>
+                                ) : (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      playAudio(`tiktok-${sound.id}`, sound.audio_file)
+                                    }}
+                                    className="p-2 bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 transition-all duration-200"
+                                  >
+                                    {currentlyPlaying === `tiktok-${sound.id}` ? (
+                                      <svg
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        viewBox="0 0 24 24"
+                                        fill="currentColor"
+                                        className="h-6 w-6 text-white"
+                                      >
+                                        <rect x="6" y="4" width="4" height="16" />
+                                        <rect x="14" y="4" width="4" height="16" />
+                                      </svg>
+                                    ) : (
+                                      <svg
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        viewBox="0 0 24 24"
+                                        fill="currentColor"
+                                        className="h-6 w-6 text-white"
+                                      >
+                                        <path d="M8 5v14l11-7z" />
+                                      </svg>
+                                    )}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            {sound.image ? (
+                              <div className="relative w-full h-full">
+                                <img
+                                  src={`${baseUrl}/${sound.image}`}
+                                  alt={sound.name}
+                                  className="w-full h-full object-cover"
+                                  onLoad={() => {
+                                    // Ensure play button is visible after image loads
+                                    const container = document.querySelector(`[data-sound-id="${sound.id}"]`)
+                                    if (container) {
+                                      container.classList.add('image-loaded')
+                                    }
+                                  }}
+                                />
+                                {currentlyPlaying === `tiktok-${sound.id}` && (
+                                  <div className="absolute inset-0 bg-black bg-opacity-30 flex items-center justify-center z-20">
+                                    <div className="flex items-center gap-1">
+                                      <div className="w-1 h-4 bg-white rounded-full animate-pulse"></div>
+                                      <div className="w-1 h-6 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.1s' }}></div>
+                                      <div className="w-1 h-4 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
+                                      <div className="w-1 h-8 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.3s' }}></div>
+                                      <div className="w-1 h-4 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="w-12 h-12 bg-gray-400 rounded-full flex items-center justify-center">
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  className="h-6 w-6 text-gray-600"
+                                >
+                                  <path d="M9 18V5l12-2v13" />
+                                  <circle cx="6" cy="18" r="3" />
+                                  <circle cx="18" cy="16" r="3" />
+                                </svg>
+                              </div>
+                            )}
+                          </div>
+                          <div className="p-2 text-center">
+                            <p className="text-sm font-medium text-gray-900 truncate">{sound.name}</p>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      // Empty state
+                      <div className="col-span-4 text-center py-8 text-gray-500">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-12 w-12 mx-auto mb-3 text-gray-300"
+                        >
+                          <path d="M9 18V5l12-2v13" />
+                          <circle cx="6" cy="18" r="3" />
+                          <circle cx="18" cy="16" r="3" />
+                        </svg>
+                        <p className="text-sm">No TikTok sounds available</p>
+                        <p className="text-xs text-gray-400 mt-1">Sounds will appear here when available</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center mb-4">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const allSoundIds = [
+                          ...uploadedSounds.map(sound => sound.id),
+                          ...userAudioFiles.map(audio => `server-${audio.id}`)
+                        ]
+                        const allSoundNames = [
+                          ...uploadedSounds.map(sound => sound.name),
+                          ...userAudioFiles.map(audio => audio.name)
+                        ]
+
+                        // Check if all sounds are currently selected
+                        const allSelected = allSoundIds.every(id => selectedSounds.has(id))
+
+                        if (allSelected) {
+                          // If all are selected, deselect all
+                          setSelectedSounds(new Set())
+                          setSelectedSoundNames(new Set())
+                        } else {
+                          // If not all are selected, select all
+                          setSelectedSounds(new Set(allSoundIds))
+                          setSelectedSoundNames(new Set(allSoundNames))
+                        }
+                      }}
+                    >
+                      {(uploadedSounds.length > 0 || userAudioFiles.length > 0) &&
+                        [...uploadedSounds.map(sound => sound.id), ...userAudioFiles.map(audio => `server-${audio.id}`)]
+                          .every(id => selectedSounds.has(id)) ? "Deselect All" : "Select All"}
+                    </Button>
+                  </div>
+                  {/* Upload Audio Button */}
+                  <div className="relative">
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      onChange={handleAudioUpload}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                      id="audio-upload"
+                    />
+                    <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 flex items-center justify-center gap-2">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-5 w-5"
+                      >
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7,10 12,15 17,10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                      </svg>
+                      Upload audio
+                    </Button>
+                  </div>
+
+                  {/* Uploaded Sounds List */}
+                  <div className="space-y-3 max-h-[500px] overflow-y-auto px-3 py-3">
+                    {/* Currently uploading files */}
+                    {uploadedSounds.map((sound) => (
+                      <div
+                        key={sound.id}
+                        className={`bg-white border border-gray-200 rounded-lg p-4 cursor-pointer ${selectedSounds.has(sound.id) ? "ring-2 ring-blue-500 bg-blue-50" : ""
+                          }`}
                         onClick={() => {
                           if (!sound.isUploading) {
                             setSelectedSounds(prev => {
@@ -3020,218 +3015,29 @@ export default function CampaignPage() {
                           }
                         }}
                       >
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
-                          {sound.isUploading ? (
-                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500"></div>
-                          ) : (
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              className="h-5 w-5 text-gray-600"
-                            >
-                              <path d="M9 18V5l12-2v13" />
-                              <circle cx="6" cy="18" r="3" />
-                              <circle cx="18" cy="16" r="3" />
-                            </svg>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          {editingSoundId === sound.id ? (
-                            <input
-                              type="text"
-                              value={editingSoundName}
-                              onChange={(e) => setEditingSoundName(e.target.value)}
-                              className="w-full text-sm font-medium text-gray-900 bg-transparent border-b border-gray-300 focus:outline-none focus:border-blue-500"
-                              autoFocus
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  handleSaveEdit()
-                                } else if (e.key === 'Escape') {
-                                  handleCancelEdit()
-                                }
-                              }}
-                              onClick={(e) => e.stopPropagation()}
-                            />
-                          ) : (
-                            <p className="text-sm font-medium text-gray-900 truncate">
-                              {sound.name}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex gap-2">
-                          {sound.isUploading ? (
-                            <span className="text-sm text-gray-500">Uploading...</span>
-                          ) : editingSoundId === sound.id ? (
-                            <>
-                              <button 
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleSaveEdit()
-                                }}
-                                className="text-sm text-green-600 hover:text-green-800 font-medium"
-                              >
-                                Save
-                              </button>
-                              <button 
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleCancelEdit()
-                                }}
-                                className="text-sm text-gray-600 hover:text-gray-800 font-medium"
-                              >
-                                Cancel
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button 
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleEditSound(sound.id, sound.name)
-                                }}
-                                className="text-sm text-blue-600 hover:text-blue-800 font-medium"
-                              >
-                                Edit
-                              </button>
-                              <button 
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleDeleteSound(sound.id)
-                                }}
-                                className="text-sm text-red-600 hover:text-red-800 font-medium"
-                              >
-                                Delete
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-
-                  {/* Server-side user audio files */}
-                  {isLoadingUserAudio ? (
-                    // Loading skeleton
-                    Array.from({ length: 3 }).map((_, index) => (
-                      <div key={`loading-${index}`} className="bg-white border border-gray-200 rounded-lg p-4">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
-                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-gray-300"></div>
-                          </div>
-                          <div className="flex-1">
-                            <div className="h-4 bg-gray-200 rounded animate-pulse"></div>
-                          </div>
-                          <div className="flex gap-2">
-                            <div className="h-4 w-12 bg-gray-200 rounded animate-pulse"></div>
-                            <div className="h-4 w-12 bg-gray-200 rounded animate-pulse"></div>
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  ) : userAudioFiles.length > 0 ? (
-                    userAudioFiles.map((audioFile) => (
-                      <div 
-                        key={`server-${audioFile.id}-${audioFile.updated_at}`} 
-                        className={`bg-white border border-gray-200 rounded-lg p-4 cursor-pointer ${
-                          selectedSounds.has(`server-${audioFile.id}`) ? "ring-2 ring-blue-500 bg-blue-50" : ""
-                        }`}
-                        onClick={() => {
-                          setSelectedSounds(prev => {
-                            const newSet = new Set(prev)
-                            if (newSet.has(`server-${audioFile.id}`)) {
-                              newSet.delete(`server-${audioFile.id}`)
-                            } else {
-                              newSet.add(`server-${audioFile.id}`)
-                            }
-                            return newSet
-                          })
-                          setSelectedSoundNames(prev => {
-                            const newSet = new Set(prev)
-                            if (newSet.has(audioFile.name)) {
-                              newSet.delete(audioFile.name)
-                            } else {
-                              newSet.add(audioFile.name)
-                            }
-                            return newSet
-                          })
-                        }}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center relative group">
-                            <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all duration-200 flex items-center justify-center z-30">
-                              <div className={`transition-opacity duration-200 ${
-                                'opacity-0 group-hover:opacity-100'
-                              }`}>
-                                {isAudioLoader === `server-${audioFile.id}` ? (
-                                  <div className="p-1.5 bg-black bg-opacity-50 rounded-full">
-                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                                  </div>
-                                ) : (
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation()
-                                      playAudio(`server-${audioFile.id}`, audioFile.audio_file)
-                                    }}
-                                    className="p-1.5 bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 transition-all duration-200"
-                                  >
-                                    {currentlyPlaying === `server-${audioFile.id}` ? (
-                                      <svg
-                                        xmlns="http://www.w3.org/2000/svg"
-                                        viewBox="0 0 24 24"
-                                        fill="currentColor"
-                                        className="h-4 w-4 text-white"
-                                      >
-                                        <rect x="6" y="4" width="4" height="16" />
-                                        <rect x="14" y="4" width="4" height="16" />
-                                      </svg>
-                                    ) : (
-                                      <svg
-                                        xmlns="http://www.w3.org/2000/svg"
-                                        viewBox="0 0 24 24"
-                                        fill="currentColor"
-                                        className="h-4 w-4 text-white"
-                                      >
-                                        <path d="M8 5v14l11-7z" />
-                                      </svg>
-                                    )}
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              className="h-5 w-5 text-gray-600"
-                            >
-                              <path d="M9 18V5l12-2v13" />
-                              <circle cx="6" cy="18" r="3" />
-                              <circle cx="18" cy="16" r="3" />
-                            </svg>
-                            {currentlyPlaying === `server-${audioFile.id}` && (
-                              <div className="absolute inset-0 bg-black bg-opacity-30 flex items-center justify-center z-20">
-                                <div className="flex items-center gap-1">
-                                  <div className="w-1 h-3 bg-white rounded-full animate-pulse"></div>
-                                  <div className="w-1 h-4 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.1s' }}></div>
-                                  <div className="w-1 h-3 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
-                                  <div className="w-1 h-5 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.3s' }}></div>
-                                  <div className="w-1 h-3 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
-                                </div>
-                              </div>
+                            {sound.isUploading ? (
+                              <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500"></div>
+                            ) : (
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="h-5 w-5 text-gray-600"
+                              >
+                                <path d="M9 18V5l12-2v13" />
+                                <circle cx="6" cy="18" r="3" />
+                                <circle cx="18" cy="16" r="3" />
+                              </svg>
                             )}
                           </div>
                           <div className="flex-1 min-w-0">
-                            {editingSoundId === `server-${audioFile.id}` ? (
+                            {editingSoundId === sound.id ? (
                               <input
                                 type="text"
                                 value={editingSoundName}
@@ -3248,22 +3054,17 @@ export default function CampaignPage() {
                                 onClick={(e) => e.stopPropagation()}
                               />
                             ) : (
-                              <>
-                                <p className="text-sm font-medium text-gray-900 truncate">
-                                  {audioFile.name}
-                                </p>
-                                <p className="text-xs text-gray-500">
-                                  {Math.round(audioFile.duration || 0)}s • {Math.round(audioFile.file_size / 1024)}KB
-                                </p>
-                              </>
+                              <p className="text-sm font-medium text-gray-900 truncate">
+                                {sound.name}
+                              </p>
                             )}
                           </div>
                           <div className="flex gap-2">
-                            {isUpdatingAudio === `server-${audioFile.id}` ? (
-                              <span className="text-sm text-gray-500">Updating...</span>
-                            ) : editingSoundId === `server-${audioFile.id}` ? (
+                            {sound.isUploading ? (
+                              <span className="text-sm text-gray-500">Uploading...</span>
+                            ) : editingSoundId === sound.id ? (
                               <>
-                                <button 
+                                <button
                                   onClick={(e) => {
                                     e.stopPropagation()
                                     handleSaveEdit()
@@ -3272,7 +3073,7 @@ export default function CampaignPage() {
                                 >
                                   Save
                                 </button>
-                                <button 
+                                <button
                                   onClick={(e) => {
                                     e.stopPropagation()
                                     handleCancelEdit()
@@ -3284,19 +3085,19 @@ export default function CampaignPage() {
                               </>
                             ) : (
                               <>
-                                <button 
+                                <button
                                   onClick={(e) => {
                                     e.stopPropagation()
-                                    handleEditSound(`server-${audioFile.id}`, audioFile.name)
+                                    handleEditSound(sound.id, sound.name)
                                   }}
                                   className="text-sm text-blue-600 hover:text-blue-800 font-medium"
                                 >
                                   Edit
                                 </button>
-                                <button 
+                                <button
                                   onClick={(e) => {
                                     e.stopPropagation()
-                                    handleDeleteSound(`server-${audioFile.id}`)
+                                    handleDeleteSound(sound.id)
                                   }}
                                   className="text-sm text-red-600 hover:text-red-800 font-medium"
                                 >
@@ -3307,105 +3108,297 @@ export default function CampaignPage() {
                           </div>
                         </div>
                       </div>
-                    ))
-                  ) : uploadedSounds.length === 0 && (
-                    <div className="text-center py-8 text-gray-500">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="h-12 w-12 mx-auto mb-3 text-gray-300"
-                      >
-                        <path d="M9 18V5l12-2v13" />
-                        <circle cx="6" cy="18" r="3" />
-                        <circle cx="18" cy="16" r="3" />
-                      </svg>
-                      <p className="text-sm">No uploaded sounds yet</p>
-                      <p className="text-xs text-gray-400 mt-1">Upload your first audio file</p>
-                    </div>
-                  )}
+                    ))}
+
+                    {/* Server-side user audio files */}
+                    {isLoadingUserAudio ? (
+                      // Loading skeleton
+                      Array.from({ length: 3 }).map((_, index) => (
+                        <div key={`loading-${index}`} className="bg-white border border-gray-200 rounded-lg p-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
+                              <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-gray-300"></div>
+                            </div>
+                            <div className="flex-1">
+                              <div className="h-4 bg-gray-200 rounded animate-pulse"></div>
+                            </div>
+                            <div className="flex gap-2">
+                              <div className="h-4 w-12 bg-gray-200 rounded animate-pulse"></div>
+                              <div className="h-4 w-12 bg-gray-200 rounded animate-pulse"></div>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    ) : userAudioFiles.length > 0 ? (
+                      userAudioFiles.map((audioFile) => (
+                        <div
+                          key={`server-${audioFile.id}-${audioFile.updated_at}`}
+                          className={`bg-white border border-gray-200 rounded-lg p-4 cursor-pointer ${selectedSounds.has(`server-${audioFile.id}`) ? "ring-2 ring-blue-500 bg-blue-50" : ""
+                            }`}
+                          onClick={() => {
+                            setSelectedSounds(prev => {
+                              const newSet = new Set(prev)
+                              if (newSet.has(`server-${audioFile.id}`)) {
+                                newSet.delete(`server-${audioFile.id}`)
+                              } else {
+                                newSet.add(`server-${audioFile.id}`)
+                              }
+                              return newSet
+                            })
+                            setSelectedSoundNames(prev => {
+                              const newSet = new Set(prev)
+                              if (newSet.has(audioFile.name)) {
+                                newSet.delete(audioFile.name)
+                              } else {
+                                newSet.add(audioFile.name)
+                              }
+                              return newSet
+                            })
+                          }}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center relative group">
+                              <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all duration-200 flex items-center justify-center z-30">
+                                <div className={`transition-opacity duration-200 ${'opacity-0 group-hover:opacity-100'
+                                  }`}>
+                                  {isAudioLoader === `server-${audioFile.id}` ? (
+                                    <div className="p-1.5 bg-black bg-opacity-50 rounded-full">
+                                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        playAudio(`server-${audioFile.id}`, audioFile.audio_file)
+                                      }}
+                                      className="p-1.5 bg-black bg-opacity-50 rounded-full hover:bg-opacity-70 transition-all duration-200"
+                                    >
+                                      {currentlyPlaying === `server-${audioFile.id}` ? (
+                                        <svg
+                                          xmlns="http://www.w3.org/2000/svg"
+                                          viewBox="0 0 24 24"
+                                          fill="currentColor"
+                                          className="h-4 w-4 text-white"
+                                        >
+                                          <rect x="6" y="4" width="4" height="16" />
+                                          <rect x="14" y="4" width="4" height="16" />
+                                        </svg>
+                                      ) : (
+                                        <svg
+                                          xmlns="http://www.w3.org/2000/svg"
+                                          viewBox="0 0 24 24"
+                                          fill="currentColor"
+                                          className="h-4 w-4 text-white"
+                                        >
+                                          <path d="M8 5v14l11-7z" />
+                                        </svg>
+                                      )}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="h-5 w-5 text-gray-600"
+                              >
+                                <path d="M9 18V5l12-2v13" />
+                                <circle cx="6" cy="18" r="3" />
+                                <circle cx="18" cy="16" r="3" />
+                              </svg>
+                              {currentlyPlaying === `server-${audioFile.id}` && (
+                                <div className="absolute inset-0 bg-black bg-opacity-30 flex items-center justify-center z-20">
+                                  <div className="flex items-center gap-1">
+                                    <div className="w-1 h-3 bg-white rounded-full animate-pulse"></div>
+                                    <div className="w-1 h-4 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.1s' }}></div>
+                                    <div className="w-1 h-3 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
+                                    <div className="w-1 h-5 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.3s' }}></div>
+                                    <div className="w-1 h-3 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              {editingSoundId === `server-${audioFile.id}` ? (
+                                <input
+                                  type="text"
+                                  value={editingSoundName}
+                                  onChange={(e) => setEditingSoundName(e.target.value)}
+                                  className="w-full text-sm font-medium text-gray-900 bg-transparent border-b border-gray-300 focus:outline-none focus:border-blue-500"
+                                  autoFocus
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      handleSaveEdit()
+                                    } else if (e.key === 'Escape') {
+                                      handleCancelEdit()
+                                    }
+                                  }}
+                                  onClick={(e) => e.stopPropagation()}
+                                />
+                              ) : (
+                                <>
+                                  <p className="text-sm font-medium text-gray-900 truncate">
+                                    {audioFile.name}
+                                  </p>
+                                  <p className="text-xs text-gray-500">
+                                    {Math.round(audioFile.duration || 0)}s • {Math.round(audioFile.file_size / 1024)}KB
+                                  </p>
+                                </>
+                              )}
+                            </div>
+                            <div className="flex gap-2">
+                              {isUpdatingAudio === `server-${audioFile.id}` ? (
+                                <span className="text-sm text-gray-500">Updating...</span>
+                              ) : editingSoundId === `server-${audioFile.id}` ? (
+                                <>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      handleSaveEdit()
+                                    }}
+                                    className="text-sm text-green-600 hover:text-green-800 font-medium"
+                                  >
+                                    Save
+                                  </button>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      handleCancelEdit()
+                                    }}
+                                    className="text-sm text-gray-600 hover:text-gray-800 font-medium"
+                                  >
+                                    Cancel
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      handleEditSound(`server-${audioFile.id}`, audioFile.name)
+                                    }}
+                                    className="text-sm text-blue-600 hover:text-blue-800 font-medium"
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      handleDeleteSound(`server-${audioFile.id}`)
+                                    }}
+                                    className="text-sm text-red-600 hover:text-red-800 font-medium"
+                                  >
+                                    Delete
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    ) : uploadedSounds.length === 0 && (
+                      <div className="text-center py-8 text-gray-500">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-12 w-12 mx-auto mb-3 text-gray-300"
+                        >
+                          <path d="M9 18V5l12-2v13" />
+                          <circle cx="6" cy="18" r="3" />
+                          <circle cx="18" cy="16" r="3" />
+                        </svg>
+                        <p className="text-sm">No uploaded sounds yet</p>
+                        <p className="text-xs text-gray-400 mt-1">Upload your first audio file</p>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-          
-          {/* Save and Cancel Buttons */}
-          <div className="flex justify-end gap-3 p-6 pt-4 border-t border-gray-200 bg-white">
-            <Button variant="outline" onClick={() => setIsSoundsModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button 
-              onClick={async () => {
-                // Save the selected sounds to the campaign
-                console.log("Current selectedSounds:", Array.from(selectedSounds))
-                console.log("Current selectedSoundNames:", Array.from(selectedSoundNames))
-                
-                if (selectedSounds.size > 0) {
-                  try {
-                    // Separate TikTok sound IDs and user audio IDs
-                    const tiktokSoundIds: number[] = []
-                    const userAudioIds: number[] = []
-                    
-                    selectedSounds.forEach(soundId => {
-                      if (soundId.startsWith('tiktok-')) {
-                        const id = parseInt(soundId.replace('tiktok-', ''))
-                        if (!isNaN(id)) {
-                          tiktokSoundIds.push(id)
+              )}
+            </div>
+
+            {/* Save and Cancel Buttons */}
+            <div className="flex justify-end gap-3 p-6 pt-4 border-t border-gray-200 bg-white">
+              <Button variant="outline" onClick={() => setIsSoundsModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={async () => {
+                  // Save the selected sounds to the campaign
+                  console.log("Current selectedSounds:", Array.from(selectedSounds))
+                  console.log("Current selectedSoundNames:", Array.from(selectedSoundNames))
+
+                  if (selectedSounds.size > 0) {
+                    try {
+                      // Separate TikTok sound IDs and user audio IDs
+                      const tiktokSoundIds: number[] = []
+                      const userAudioIds: number[] = []
+
+                      selectedSounds.forEach(soundId => {
+                        if (soundId.startsWith('tiktok-')) {
+                          const id = parseInt(soundId.replace('tiktok-', ''))
+                          if (!isNaN(id)) {
+                            tiktokSoundIds.push(id)
+                          }
+                        } else if (soundId.startsWith('server-')) {
+                          const id = parseInt(soundId.replace('server-', ''))
+                          if (!isNaN(id)) {
+                            userAudioIds.push(id)
+                          }
                         }
-                      } else if (soundId.startsWith('server-')) {
-                        const id = parseInt(soundId.replace('server-', ''))
-                        if (!isNaN(id)) {
-                          userAudioIds.push(id)
-                        }
+                        // Note: We skip 'no-sound' and uploaded sounds that don't have server IDs
+                      })
+
+                      console.log("TikTok sound IDs to save:", tiktokSoundIds)
+                      console.log("User audio IDs to save:", userAudioIds)
+
+                      const jwtToken = localStorage.getItem("jwtToken")
+                      const response = await fetch(`${baseUrl}/update-campaign-sounds/${campaign.id}/`, {
+                        method: "POST",
+                        headers: {
+                          "Content-Type": "application/json",
+                          Authorization: `Bearer ${jwtToken}`,
+                        },
+                        body: JSON.stringify({
+                          tiktok_sound_ids: tiktokSoundIds,
+                          user_audio_ids: userAudioIds
+                        }),
+                      })
+
+                      if (!response.ok) {
+                        throw new Error(`Failed to update campaign sounds: ${response.status}`)
                       }
-                      // Note: We skip 'no-sound' and uploaded sounds that don't have server IDs
-                    })
-                    
-                    console.log("TikTok sound IDs to save:", tiktokSoundIds)
-                    console.log("User audio IDs to save:", userAudioIds)
-                    
-                    const jwtToken = localStorage.getItem("jwtToken")
-                    const response = await fetch(`${baseUrl}/update-campaign-sounds/${campaign.id}/`, {
-                      method: "POST",
-                      headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${jwtToken}`,
-                      },
-                      body: JSON.stringify({
-                        tiktok_sound_ids: tiktokSoundIds,
-                        user_audio_ids: userAudioIds
-                      }),
-                    })
-                    
-                    if (!response.ok) {
-                      throw new Error(`Failed to update campaign sounds: ${response.status}`)
+
+                      const responseData = await response.json()
+                      console.log("Campaign sounds updated successfully:", responseData)
+
+                      // Close the modal on success
+                      setIsSoundsModalOpen(false)
+                    } catch (error) {
+                      console.error("Error updating campaign sounds:", error)
+                      // You can add user notification here if needed
+                      // For now, keep the modal open so user can retry
                     }
-                    
-                    const responseData = await response.json()
-                    console.log("Campaign sounds updated successfully:", responseData)
-                    
-                    // Close the modal on success
+                  } else {
+                    // No sounds selected, just close the modal
                     setIsSoundsModalOpen(false)
-                  } catch (error) {
-                    console.error("Error updating campaign sounds:", error)
-                    // You can add user notification here if needed
-                    // For now, keep the modal open so user can retry
                   }
-                } else {
-                  // No sounds selected, just close the modal
-                  setIsSoundsModalOpen(false)
-                }
-              }}
-              disabled={selectedSounds.size === 0}
-            >
-              Save
-            </Button>
+                }}
+                disabled={selectedSounds.size === 0}
+              >
+                Save
+              </Button>
+            </div>
           </div>
-        </div>
         </DialogContent>
       </Dialog>
     </div>
