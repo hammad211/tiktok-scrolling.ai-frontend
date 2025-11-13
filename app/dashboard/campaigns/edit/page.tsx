@@ -333,7 +333,6 @@ export default function CampaignPage() {
 
       const data = await res.json()
 
-      console.log(data);
       setCampaign(data)
       setCampaignName(data.name || "")
 
@@ -498,8 +497,14 @@ export default function CampaignPage() {
     })
   }, [uploadsPerDay, isEditModalOpen])
 
+
   useEffect(() => {
     fetchDemos()
+    // NOTE: If fetchDemos uses state setters/other functions that change, 
+    // it needs to be in the dependency array here, too.
+}, []);
+
+  useEffect(() => {
     const calculateNextVideoTime = () => {
       if (!campaign.next_video_interval || !Array.isArray(campaign.next_video_interval)) {
         setNextVideoTime("N/A")
@@ -552,7 +557,7 @@ export default function CampaignPage() {
     calculateNextVideoTime()
     const interval = setInterval(calculateNextVideoTime, 60000)
     return () => clearInterval(interval)
-  }, [campaign.next_video_interval])
+  }, [campaign.next_video_interval, setNextVideoTime, convertTo24HourFormat])
 
   const fetchDemos = async () => {
     setIsLoading(true)
@@ -577,7 +582,7 @@ export default function CampaignPage() {
       const data = await res.json()
 
       setDemoVideos(data.demos || [])
-      setGeneratingVideos((prev) => prev.filter((video) => video.status === "generating" || video.status === "pending"))
+      // setGeneratingVideos((prev) => prev.filter((video) => video.status === "generating" || video.status === "pending"))
     } catch (err) {
       console.error(`Error fetching demos`, err)
       setError("Error loading demos. Please try again.")
